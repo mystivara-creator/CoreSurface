@@ -35,7 +35,12 @@ cs_atomic_write() {
   _cs_aw_target=$1
   _cs_aw_content=$2
   _cs_aw_tmp="${_cs_aw_target}.tmp.$$"
-  printf '%s\n' "$_cs_aw_content" > "$_cs_aw_tmp" && mv -f "$_cs_aw_tmp" "$_cs_aw_target"
+  if printf '%s\n' "$_cs_aw_content" > "$_cs_aw_tmp" 2>/dev/null; then
+    mv -f "$_cs_aw_tmp" "$_cs_aw_target"
+  else
+    rm -f "$_cs_aw_tmp" 2>/dev/null || true
+    return 1
+  fi
 }
 
 cs_read_strikes() {
@@ -109,16 +114,18 @@ cs_watchdog_preflight() {
     : > "$_cs_moddir/disable"
     cs_write_strikes "0"
     : > "$CS_PROPS_AUDIT_FILE"
-    cs_state_set "WATCHDOG_STATUS" "safe_mode_disabled"
-    cs_state_set "WATCHDOG_REASON" "boot_strikes_reached_2_auto_disabled"
+    cs_state_set_batch \
+      "WATCHDOG_STATUS=safe_mode_disabled" \
+      "WATCHDOG_REASON=boot_strikes_reached_2_auto_disabled"
     cs_log "SAFE-MODE: boot_strikes=${_cs_strikes} (>=2). Created ${_cs_moddir}/disable, reset strikes=0, exiting fail-closed."
     return 2
   fi
 
   _cs_next=$((_cs_strikes + 1))
   cs_write_strikes "$_cs_next"
-  cs_state_set "WATCHDOG_STATUS" "booting"
-  cs_state_set "WATCHDOG_REASON" "preflight_strike_${_cs_next}"
+  cs_state_set_batch \
+    "WATCHDOG_STATUS=booting" \
+    "WATCHDOG_REASON=preflight_strike_${_cs_next}"
   cs_log "Watchdog preflight: boot_strikes incremented ${_cs_strikes} -> ${_cs_next}."
   return 0
 }
@@ -139,8 +146,9 @@ cs_watchdog_monitor_systemui() {
   _cs_elapsed=0
   while [ "$(getprop sys.boot_completed 2>/dev/null || true)" != "1" ]; do
     if [ "$_cs_elapsed" -ge "$_cs_boot_timeout" ]; then
-      cs_state_set "WATCHDOG_STATUS" "degraded"
-      cs_state_set "WATCHDOG_REASON" "boot_completed_timeout"
+      cs_state_set_batch \
+        "WATCHDOG_STATUS=degraded" \
+        "WATCHDOG_REASON=boot_completed_timeout"
       cs_log "Watchdog: timed out waiting for sys.boot_completed=1 (${_cs_boot_timeout}s)."
       return 1
     fi
@@ -157,8 +165,9 @@ cs_watchdog_monitor_systemui() {
       break
     fi
     if [ "$_cs_wait_elapsed" -ge "$_cs_sysui_wait" ]; then
-      cs_state_set "WATCHDOG_STATUS" "degraded"
-      cs_state_set "WATCHDOG_REASON" "systemui_pid_missing_after_grace_window"
+      cs_state_set_batch \
+        "WATCHDOG_STATUS=degraded" \
+        "WATCHDOG_REASON=systemui_pid_missing_after_grace_window"
       cs_log "Watchdog: com.android.systemui did not appear within ${_cs_sysui_wait}s grace window."
       return 1
     fi
@@ -175,8 +184,9 @@ cs_watchdog_monitor_systemui() {
     _cs_stable_elapsed=$((_cs_stable_elapsed + _cs_poll))
     _cs_cur_pid=$(pidof com.android.systemui 2>/dev/null | awk '{print $1}' || true)
     if [ -z "$_cs_cur_pid" ] || [ "$_cs_cur_pid" != "$_cs_initial_pid" ]; then
-      cs_state_set "WATCHDOG_STATUS" "degraded"
-      cs_state_set "WATCHDOG_REASON" "systemui_pid_changed_or_crashed"
+      cs_state_set_batch \
+        "WATCHDOG_STATUS=degraded" \
+        "WATCHDOG_REASON=systemui_pid_changed_or_crashed"
       cs_log "Watchdog: SystemUI unstable (initial=${_cs_initial_pid}, current=${_cs_cur_pid:-none} at ${_cs_stable_elapsed}s). Keeping boot_strikes."
       return 1
     fi
@@ -184,8 +194,9 @@ cs_watchdog_monitor_systemui() {
 
   # 4. SystemUI verified healthy: clear boot_strikes
   cs_write_strikes "0"
-  cs_state_set "WATCHDOG_STATUS" "healthy"
-  cs_state_set "WATCHDOG_REASON" "systemui_stable_${_cs_health_secs}s"
+  cs_state_set_batch \
+    "WATCHDOG_STATUS=healthy" \
+    "WATCHDOG_REASON=systemui_stable_${_cs_health_secs}s"
   cs_log "Watchdog: SystemUI stable (PID=${_cs_initial_pid}) for ${_cs_health_secs}s. Reset boot_strikes=0, status=healthy."
   return 0
 }

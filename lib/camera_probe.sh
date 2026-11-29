@@ -21,8 +21,33 @@ _cs_cam_timeout_run() {
   fi
 }
 
+_cs_cam_find_busybox() {
+  for _cs_cbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+    if [ -x "$_cs_cbb" ]; then
+      printf '%s' "$_cs_cbb"
+      return 0
+    fi
+  done
+  if command -v busybox >/dev/null 2>&1; then
+    command -v busybox
+    return 0
+  fi
+  return 1
+}
+
+_cs_cam_dumpsys_ok() {
+  [ -s "$1" ] || return 1
+  _cs_cdo_h=$(head -n 2 "$1" 2>/dev/null || true)
+  case "$_cs_cdo_h" in
+    *"Permission Denial"*|*"Can't find service"*|*SecurityException*|*"Error dumping"*|*"Failed to"*|*Binder*)
+      return 1
+      ;;
+  esac
+  return 0
+}
+
 # Stream dumpsys safely with variadic arguments (e.g., `_cs_cam_dumpsys package com.android.camera`)
-# Supports UID 2000 fallback for Android 15/16 KernelSU root Binder restrictions.
+# Supports Android 15/16 KernelSU Binder contexts: direct -> runcon u:r:shell:s0 -> su 2000 -> su_shell -> setuidgid.
 _cs_cam_dumpsys() {
   [ "$#" -ge 1 ] || return 1
   command -v dumpsys >/dev/null 2>&1 || return 1
@@ -30,20 +55,23 @@ _cs_cam_dumpsys() {
   _cs_cd_tmp="${CS_STATE_DIR:-/tmp}/.cam_ds.$$"
   rm -f "$_cs_cd_tmp" 2>/dev/null || true
 
-  _cs_cam_timeout_run 6 dumpsys "$@" > "$_cs_cd_tmp" 2>/dev/null || true
-  if [ ! -s "$_cs_cd_tmp" ] && command -v su >/dev/null 2>&1; then
-    _cs_cam_timeout_run 6 su 2000 -c "dumpsys $*" > "$_cs_cd_tmp" 2>/dev/null || true
+  _cs_cam_timeout_run 6 dumpsys "$@" </dev/null > "$_cs_cd_tmp" 2>&1 || true
+
+  _cs_cd_bb=$(_cs_cam_find_busybox || true)
+  if ! _cs_cam_dumpsys_ok "$_cs_cd_tmp" && [ -n "$_cs_cd_bb" ] && command -v runcon >/dev/null 2>&1; then
+    _cs_cam_timeout_run 6 runcon u:r:shell:s0 "$_cs_cd_bb" setuidgid 2000 dumpsys "$@" </dev/null > "$_cs_cd_tmp" 2>&1 || true
   fi
-  if [ ! -s "$_cs_cd_tmp" ]; then
-    for _cs_cbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
-      if [ -x "$_cs_cbb" ]; then
-        _cs_cam_timeout_run 6 "$_cs_cbb" setuidgid 2000 dumpsys "$@" > "$_cs_cd_tmp" 2>/dev/null || true
-        break
-      fi
-    done
+  if ! _cs_cam_dumpsys_ok "$_cs_cd_tmp" && command -v su >/dev/null 2>&1; then
+    _cs_cam_timeout_run 6 su 2000 -c "dumpsys $*" </dev/null > "$_cs_cd_tmp" 2>&1 || true
+  fi
+  if ! _cs_cam_dumpsys_ok "$_cs_cd_tmp" && command -v su >/dev/null 2>&1; then
+    _cs_cam_timeout_run 6 su --context u:r:shell:s0 2000 -c "dumpsys $*" </dev/null > "$_cs_cd_tmp" 2>&1 || true
+  fi
+  if ! _cs_cam_dumpsys_ok "$_cs_cd_tmp" && [ -n "$_cs_cd_bb" ]; then
+    _cs_cam_timeout_run 6 "$_cs_cd_bb" setuidgid 2000 dumpsys "$@" </dev/null > "$_cs_cd_tmp" 2>&1 || true
   fi
 
-  if [ -s "$_cs_cd_tmp" ]; then
+  if _cs_cam_dumpsys_ok "$_cs_cd_tmp"; then
     cat "$_cs_cd_tmp"
     rm -f "$_cs_cd_tmp" 2>/dev/null || true
     return 0
@@ -145,7 +173,7 @@ cs_camera_probe_stock_leica() {
   fi
 
   if [ -n "$_cs_sl_xml" ] && [ -r "$_cs_sl_xml" ]; then
-    if grep -E '<bool name="(is_support_leica|support_leica_watermark|support_cv_type|support_leica_lens)">true</bool>' "$_cs_sl_xml" >/dev/null 2>&1; then
+    if grep -E '^[[:space:]]*<bool name="(is_support_leica|support_leica_watermark|support_cv_type|support_leica_lens)">true</bool>' "$_cs_sl_xml" >/dev/null 2>&1; then
       printf '1\n'
       return 0
     fi
@@ -272,6 +300,7 @@ _cs_cam_parse_media_stream() {
     }
     { lines++ }
     /^== Camera device [0-9]+/ || /^[[:space:]]*Device [0-9]+ is / {
+      in_caps = 0
       s = $0
       if (match(s, /[0-9]+/)) {
         cid = substr(s, RSTART, RLENGTH)
@@ -279,6 +308,7 @@ _cs_cam_parse_media_stream() {
       }
     }
     /android\.info\.supportedHardwareLevel/ || /INFO_SUPPORTED_HARDWARE_LEVEL/ {
+      in_caps = 0
       if (parse_lvl_line($0)) {
         next_lvl = 0
       } else {
@@ -297,21 +327,29 @@ _cs_cam_parse_media_stream() {
       in_caps = 1
     }
     in_caps == 1 {
-      if ($0 ~ /REQUEST_AVAILABLE_CAPABILITIES_RAW/ || $0 ~ /(^|[^A-Z0-9_])RAW([^A-Z0-9_]|$)/) raw = 1
-      if ($0 ~ /MANUAL_SENSOR/) manual = 1
-      if ($0 ~ /DYNAMIC_RANGE_TEN_BIT/) tenbit = 1
-      if ($0 ~ /LOGICAL_MULTI_CAMERA/) multi = 1
-      if ($0 ~ /^[[:space:]]*android\./ && $0 !~ /availableCapabilities/) in_caps = 0
+      if ($0 ~ /^[[:space:]]*(android|com|org|xiaomi|qti|mediatek|vendor)\./ && $0 !~ /availableCapabilities/) {
+        in_caps = 0
+      } else {
+        if ($0 ~ /REQUEST_AVAILABLE_CAPABILITIES_RAW/ || $0 ~ /(^|[^A-Z0-9_])RAW([^A-Z0-9_]|$)/) raw = 1
+        if ($0 ~ /MANUAL_SENSOR/) manual = 1
+        if ($0 ~ /DYNAMIC_RANGE_TEN_BIT/) tenbit = 1
+        if ($0 ~ /LOGICAL_MULTI_CAMERA/) multi = 1
+      }
     }
     /DYNAMIC_RANGE_TEN_BIT/ || /HLG10/ { tenbit = 1 }
     /MANUAL_SENSOR/ { manual = 1 }
     /LOGICAL_MULTI_CAMERA/ { multi = 1 }
     /3840x2160/ {
-      if ($0 ~ /60(\.0+)?([[:space:]]*fps|Hz|,|\])?/ || $0 ~ /minDuration[=: ]*16[0-9]{6}/) {
+      s4k = $0
+      gsub(/3840[[:space:]]*[xX][[:space:]]*2160/, "", s4k)
+      if (s4k ~ /(^|[^0-9])60(\.0+)?[[:space:]]*(fps|FPS|Hz|hz)([^A-Za-z0-9]|$)/ ||
+          s4k ~ /\[[[:space:]]*60(\.0+)?[[:space:]]*,[[:space:]]*60(\.0+)?[[:space:]]*\]/ ||
+          s4k ~ /,[[:space:]]*60(\.0+)?[[:space:]]*\]/ ||
+          s4k ~ /min(Frame)?Duration[=: ]*(16[0-9][0-9][0-9][0-9][0-9][0-9]|83[0-9][0-9][0-9][0-9][0-9])([^0-9]|$)/) {
         has4k60 = 1
       }
     }
-    /4K_60FPS|3840x2160@60/ { has4k60 = 1 }
+    /4K_60FPS|3840x2160@60([^0-9]|$)/ { has4k60 = 1 }
     END {
       if (lines > 0) {
         # Android Camera2 CDD: RAW + MANUAL_SENSOR requires at least FULL hardware level

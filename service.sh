@@ -34,13 +34,47 @@ cs_cleanup_legacy_engine_once() {
   command -v pm >/dev/null 2>&1 || return 0
 
   _cs_leg_pkg="org.mystivara.coresurface.engine"
-  _cs_leg_out=$(pm path "$_cs_leg_pkg" 2>&1 || true)
+  _cs_leg_bb=""
+  if command -v _cs_rro_find_busybox >/dev/null 2>&1; then
+    _cs_leg_bb=$(_cs_rro_find_busybox || true)
+  fi
+
+  _cs_leg_out=$(pm path "$_cs_leg_pkg" </dev/null 2>&1 || true)
+  _cs_leg_err=0
   case "$_cs_leg_out" in
-    package:*)
-      pm uninstall "$_cs_leg_pkg" >/dev/null 2>&1 || true
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*) _cs_leg_err=1 ;;
+  esac
+  if [ "$_cs_leg_err" -eq 1 ] && [ -n "$_cs_leg_bb" ] && command -v runcon >/dev/null 2>&1; then
+    _cs_leg_out=$(runcon u:r:shell:s0 "$_cs_leg_bb" setuidgid 2000 pm path "$_cs_leg_pkg" </dev/null 2>&1 || true)
+  fi
+  case "$_cs_leg_out" in
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*)
       if command -v su >/dev/null 2>&1; then
-        su 2000 -c "pm uninstall '${_cs_leg_pkg}'" >/dev/null 2>&1 || true
-        su --context u:r:shell:s0 2000 -c "pm uninstall '${_cs_leg_pkg}'" >/dev/null 2>&1 || true
+        _cs_leg_out=$(su 2000 -c "pm path '${_cs_leg_pkg}'" </dev/null 2>&1 || true)
+      fi
+      ;;
+  esac
+  case "$_cs_leg_out" in
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*)
+      if command -v su >/dev/null 2>&1; then
+        _cs_leg_out=$(su --context u:r:shell:s0 2000 -c "pm path '${_cs_leg_pkg}'" </dev/null 2>&1 || true)
+      fi
+      ;;
+  esac
+
+  case "$_cs_leg_out" in
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*)
+      # Binder restricted: do not create marker so cleanup can retry when shell context is permitted
+      return 0
+      ;;
+    package:*)
+      pm uninstall "$_cs_leg_pkg" </dev/null >/dev/null 2>&1 || true
+      if [ -n "$_cs_leg_bb" ] && command -v runcon >/dev/null 2>&1; then
+        runcon u:r:shell:s0 "$_cs_leg_bb" setuidgid 2000 pm uninstall "$_cs_leg_pkg" </dev/null >/dev/null 2>&1 || true
+      fi
+      if command -v su >/dev/null 2>&1; then
+        su 2000 -c "pm uninstall '${_cs_leg_pkg}'" </dev/null >/dev/null 2>&1 || true
+        su --context u:r:shell:s0 2000 -c "pm uninstall '${_cs_leg_pkg}'" </dev/null >/dev/null 2>&1 || true
       fi
       cs_log "Upgrade cleanup: removed legacy CoreSurfaceEngine.apk (CoreSurface is now 100% standalone)."
       ;;

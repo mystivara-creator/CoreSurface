@@ -44,12 +44,16 @@ cs_settings_find_busybox() {
       return 0
     fi
   done
+  if command -v busybox >/dev/null 2>&1; then
+    command -v busybox
+    return 0
+  fi
   return 1
 }
 
 cs_settings_is_error_output() {
   case "$1" in
-    *Failure*|*Exception*|*Error*|*Binder*|*Permission*) return 0 ;;
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -71,17 +75,17 @@ cs_settings_exec_transport() {
   case "$_cs_et_tr" in
     direct)
       if [ "$_cs_et_op" = "put" ]; then
-        CS_SETTINGS_EXEC_OUT=$(settings --user 0 put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(settings --user 0 put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" </dev/null 2>&1)
       else
-        CS_SETTINGS_EXEC_OUT=$(settings --user 0 "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(settings --user 0 "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" </dev/null 2>&1)
       fi
       ;;
     cmd)
       command -v cmd >/dev/null 2>&1 || return 127
       if [ "$_cs_et_op" = "put" ]; then
-        CS_SETTINGS_EXEC_OUT=$(cmd settings --user 0 put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(cmd settings --user 0 put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" </dev/null 2>&1)
       else
-        CS_SETTINGS_EXEC_OUT=$(cmd settings --user 0 "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(cmd settings --user 0 "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" </dev/null 2>&1)
       fi
       ;;
     su2000)
@@ -90,9 +94,9 @@ cs_settings_exec_transport() {
       _cs_q_key=$(cs_sh_quote "$_cs_et_key")
       if [ "$_cs_et_op" = "put" ]; then
         _cs_q_val=$(cs_sh_quote "$_cs_et_val")
-        CS_SETTINGS_EXEC_OUT=$(su 2000 -c "settings --user 0 put ${_cs_q_ns} ${_cs_q_key} ${_cs_q_val}" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(su 2000 -c "settings --user 0 put ${_cs_q_ns} ${_cs_q_key} ${_cs_q_val}" </dev/null 2>&1)
       else
-        CS_SETTINGS_EXEC_OUT=$(su 2000 -c "settings --user 0 ${_cs_et_op} ${_cs_q_ns} ${_cs_q_key}" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(su 2000 -c "settings --user 0 ${_cs_et_op} ${_cs_q_ns} ${_cs_q_key}" </dev/null 2>&1)
       fi
       ;;
     su_shell)
@@ -101,33 +105,33 @@ cs_settings_exec_transport() {
       _cs_q_key=$(cs_sh_quote "$_cs_et_key")
       if [ "$_cs_et_op" = "put" ]; then
         _cs_q_val=$(cs_sh_quote "$_cs_et_val")
-        CS_SETTINGS_EXEC_OUT=$(su --context u:r:shell:s0 2000 -c "settings --user 0 put ${_cs_q_ns} ${_cs_q_key} ${_cs_q_val}" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(su --context u:r:shell:s0 2000 -c "settings --user 0 put ${_cs_q_ns} ${_cs_q_key} ${_cs_q_val}" </dev/null 2>&1)
       else
-        CS_SETTINGS_EXEC_OUT=$(su --context u:r:shell:s0 2000 -c "settings --user 0 ${_cs_et_op} ${_cs_q_ns} ${_cs_q_key}" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(su --context u:r:shell:s0 2000 -c "settings --user 0 ${_cs_et_op} ${_cs_q_ns} ${_cs_q_key}" </dev/null 2>&1)
       fi
       ;;
     runcon_shell)
       command -v runcon >/dev/null 2>&1 || return 127
       _cs_et_bb=$(cs_settings_find_busybox) || return 127
       if [ "$_cs_et_op" = "put" ]; then
-        CS_SETTINGS_EXEC_OUT=$(runcon u:r:shell:s0 "$_cs_et_bb" setuidgid 2000 settings --user 0 put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(runcon u:r:shell:s0 "$_cs_et_bb" setuidgid 2000 settings --user 0 put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" </dev/null 2>&1)
       else
-        CS_SETTINGS_EXEC_OUT=$(runcon u:r:shell:s0 "$_cs_et_bb" setuidgid 2000 settings --user 0 "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(runcon u:r:shell:s0 "$_cs_et_bb" setuidgid 2000 settings --user 0 "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" </dev/null 2>&1)
       fi
       ;;
     setuidgid)
       _cs_et_bb=$(cs_settings_find_busybox) || return 127
       if [ "$_cs_et_op" = "put" ]; then
-        CS_SETTINGS_EXEC_OUT=$("$_cs_et_bb" setuidgid 2000 settings --user 0 put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$("$_cs_et_bb" setuidgid 2000 settings --user 0 put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" </dev/null 2>&1)
       else
-        CS_SETTINGS_EXEC_OUT=$("$_cs_et_bb" setuidgid 2000 settings --user 0 "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$("$_cs_et_bb" setuidgid 2000 settings --user 0 "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" </dev/null 2>&1)
       fi
       ;;
     legacy)
       if [ "$_cs_et_op" = "put" ]; then
-        CS_SETTINGS_EXEC_OUT=$(settings put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(settings put "$_cs_et_ns" "$_cs_et_key" "$_cs_et_val" </dev/null 2>&1)
       else
-        CS_SETTINGS_EXEC_OUT=$(settings "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" 2>&1)
+        CS_SETTINGS_EXEC_OUT=$(settings "$_cs_et_op" "$_cs_et_ns" "$_cs_et_key" </dev/null 2>&1)
       fi
       ;;
     *)
@@ -186,7 +190,7 @@ cs_settings_put() {
     CS_SETTINGS_TRANSPORT=""
   fi
 
-  for _cs_tr in direct cmd su2000 su_shell setuidgid legacy; do
+  for _cs_tr in direct cmd runcon_shell su2000 su_shell setuidgid legacy; do
     cs_settings_exec_transport "$_cs_tr" "put" "$_cs_sp_ns" "$_cs_sp_key" "$_cs_sp_val"
     _cs_sp_rc=$?
     [ "$_cs_sp_rc" -eq 127 ] && continue
@@ -212,7 +216,7 @@ cs_settings_delete() {
     CS_SETTINGS_TRANSPORT=""
   fi
 
-  for _cs_tr in direct cmd su2000 su_shell setuidgid legacy; do
+  for _cs_tr in direct cmd runcon_shell su2000 su_shell setuidgid legacy; do
     cs_settings_exec_transport "$_cs_tr" "delete" "$_cs_sd_ns" "$_cs_sd_key"
     _cs_sd_rc=$?
     [ "$_cs_sd_rc" -eq 127 ] && continue
@@ -291,19 +295,27 @@ cs_settings_rollback_key() {
   _cs_srk_key=$2
 
   cs_settings_available || return 0
+  [ "${CS_SETTINGS_BINDER_FAILED:-0}" = "1" ] && return 1
   cs_settings_backup_has "$_cs_srk_ns" "$_cs_srk_key" || return 0
 
   _cs_orig=$(cs_settings_backup_get "$_cs_srk_ns" "$_cs_srk_key")
   if [ -z "$_cs_orig" ] || [ "$_cs_orig" = "null" ]; then
-    cs_settings_delete "$_cs_srk_ns" "$_cs_srk_key" || true
-    cs_log "Settings rollback: deleted ${_cs_srk_ns}/${_cs_srk_key} (original was null)."
+    if cs_settings_delete "$_cs_srk_ns" "$_cs_srk_key"; then
+      cs_settings_backup_remove "$_cs_srk_ns" "$_cs_srk_key"
+      cs_log "Settings rollback: deleted ${_cs_srk_ns}/${_cs_srk_key} (original was null)."
+      return 0
+    fi
   else
-    cs_settings_put "$_cs_srk_ns" "$_cs_srk_key" "$_cs_orig" || true
-    cs_log "Settings rollback: restored ${_cs_srk_ns}/${_cs_srk_key}=${_cs_orig}."
+    if cs_settings_put "$_cs_srk_ns" "$_cs_srk_key" "$_cs_orig"; then
+      cs_settings_backup_remove "$_cs_srk_ns" "$_cs_srk_key"
+      cs_log "Settings rollback: restored ${_cs_srk_ns}/${_cs_srk_key}=${_cs_orig}."
+      return 0
+    fi
   fi
 
-  cs_settings_backup_remove "$_cs_srk_ns" "$_cs_srk_key"
-  return 0
+  cs_settings_binder_mark_blocked
+  cs_log "Settings rollback: failed to restore ${_cs_srk_ns}/${_cs_srk_key}; preserved backup for retry."
+  return 1
 }
 
 # One-time cleanup on HyperOS 3+ if an earlier preview left secure/background_blur_enable=1
@@ -403,6 +415,10 @@ cs_settings_rollback_all() {
   [ -r "$CS_SETTINGS_BACKUP_FILE" ] || return 0
   cs_settings_available || return 0
 
+  _cs_rba_rem="$CS_SETTINGS_BACKUP_FILE.rem.$$"
+  : > "$_cs_rba_rem"
+  _cs_rba_failed=0
+
   while IFS='=' read -r _cs_id _cs_orig || [ -n "$_cs_id" ]; do
     _cs_id=$(printf '%s' "$_cs_id" | tr -d '\r')
     _cs_orig=$(printf '%s' "$_cs_orig" | tr -d '\r')
@@ -414,13 +430,26 @@ cs_settings_rollback_all() {
       continue
     fi
 
+    _cs_rba_ok=0
     if [ -z "$_cs_orig" ] || [ "$_cs_orig" = "null" ]; then
-      cs_settings_delete "$_cs_ns" "$_cs_key" || true
+      cs_settings_delete "$_cs_ns" "$_cs_key" && _cs_rba_ok=1
     else
-      cs_settings_put "$_cs_ns" "$_cs_key" "$_cs_orig" || true
+      cs_settings_put "$_cs_ns" "$_cs_key" "$_cs_orig" && _cs_rba_ok=1
+    fi
+    if [ "$_cs_rba_ok" -ne 1 ]; then
+      printf '%s=%s\n' "$_cs_id" "$_cs_orig" >> "$_cs_rba_rem"
+      _cs_rba_failed=$((_cs_rba_failed + 1))
     fi
   done < "$CS_SETTINGS_BACKUP_FILE"
 
-  rm -f "$CS_SETTINGS_BACKUP_FILE" "$CS_SETTINGS_APPLIED_FILE"
+  rm -f "$CS_SETTINGS_APPLIED_FILE"
+  if [ "$_cs_rba_failed" -eq 0 ]; then
+    rm -f "$CS_SETTINGS_BACKUP_FILE" "$_cs_rba_rem"
+  else
+    mv -f "$_cs_rba_rem" "$CS_SETTINGS_BACKUP_FILE"
+    if command -v cs_log >/dev/null 2>&1; then
+      cs_log "Settings rollback_all: ${_cs_rba_failed} key(s) failed to restore; preserved remaining backup."
+    fi
+  fi
   return 0
 }

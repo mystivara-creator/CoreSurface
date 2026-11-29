@@ -187,6 +187,8 @@ cs_apply_feat_animations() {
   if [ "${CS_EFF_TIER:-low}" = "low" ] && [ "${CS_HYPEROS_MAJOR:-0}" -ge 3 ] && [ "${CS_STOCK_DEVICE_LEVEL:-0}" -lt 3 ]; then
     cs_set_prop "FEAT_ANIMATIONS" "persist.sys.feature.island.shader" "false"
   fi
+  _cs_htv=$(cs_max_uint 3 "${CS_STOCK_HYPER_TRANS_V:-0}")
+  _cs_cv2=$(cs_max_uint 2026 "${CS_STOCK_COMP_V2_VER:-0}")
   case "${CS_EFF_TIER:-low}" in
     flagship)
       _cs_cpu=$(cs_max_uint 6 "${CS_STOCK_CPU_LEVEL:-0}")
@@ -201,9 +203,9 @@ cs_apply_feat_animations() {
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.cpulevel" "4"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.gpulevel" "4"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.devicelevel" "4"
-      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.version" "2026"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.version" "$_cs_cv2"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition" "true"
-      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition_v" "3"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition_v" "$_cs_htv"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.element_transition_supported" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.enable_parallel_sweep" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.sf_charge_anim_supported" "true"
@@ -225,9 +227,9 @@ cs_apply_feat_animations() {
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.cpulevel" "3"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.gpulevel" "3"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.devicelevel" "3"
-      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.version" "2026"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.computilityV2.version" "$_cs_cv2"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition" "true"
-      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition_v" "3"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition_v" "$_cs_htv"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.element_transition_supported" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.enable_parallel_sweep" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.multi_task.mask_blur_enable" "true"
@@ -243,25 +245,57 @@ cs_apply_feat_animations() {
 }
 
 # Late-boot re-assertion (strictly memory-only resetprop -n):
-# HyperOS's ComputilityService can reset persist.sys.computility.cpulevel/gpulevel back to 2
-# during boot after post-fs-data. Re-applying them after boot_completed keeps Control Center
-# flagship animations & computility levels intact without writing /data/property.
+# HyperOS's ComputilityService & SystemServer can reset persist.sys.* visual/computility props
+# during boot after post-fs-data. Re-applying active persist.sys.* props after boot_completed
+# keeps Control Center, Advanced Textures & flagship animations synchronized with 0 /data/property writes.
 cs_reassert_computility_props() {
-  [ "$EFF_FEAT_ANIMATIONS" = "1" ] || return 0
-  cs_set_prop_mem_only "persist.sys.launch_response_optimization.enable" "true"
+  # 1. Re-assert active Blur / Advanced Textures persist.sys.* contract independently of FEAT_ANIMATIONS
   if [ "${EFF_FEAT_BLUR:-0}" = "1" ]; then
     cs_set_prop_mem_only "persist.sys.sf.disable_blurs" "false"
-    if [ "${EFF_FEAT_ADV_TEXTURES:-0}" = "1" ]; then
-      if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
-        _cs_ravr=$(cs_max_uint 5 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
-      elif [ "${CS_HYPEROS_MAJOR:-0}" -ge 3 ]; then
-        _cs_ravr=$(cs_max_uint 4 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
-      else
-        _cs_ravr=$(cs_max_uint 3 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
-      fi
+    cs_set_prop_mem_only "persist.sys.miui_folder_blur" "1"
+    cs_set_prop_mem_only "persist.sys.background_blur_supported" "true"
+    if [ "${CS_HYPEROS_MAJOR:-0}" -lt 3 ] || [ "${CS_STOCK_DEVICE_LEVEL:-0}" -ge 3 ]; then
+      cs_set_prop_mem_only "persist.sys.launcher_blur_supported" "true"
+    fi
+    if [ "${EFF_FEAT_ADV_TEXTURES:-0}" != "1" ]; then
+      cs_set_prop_mem_only "persist.sys.background_blur_status_default" "false"
+    elif [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
+      _cs_ravr=$(cs_max_uint 5 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
+      cs_set_prop_mem_only "persist.sys.advanced_visual_release" "$_cs_ravr"
+      cs_set_prop_mem_only "persist.sys.bionic_material_supported" "true"
+      cs_set_prop_mem_only "persist.sys.support_window_smoothcorner" "true"
+      cs_set_prop_mem_only "persist.sys.support_view_smoothcorner" "true"
+      cs_set_prop_mem_only "persist.sys.mi_shadow_supported" "true"
+      cs_set_prop_mem_only "persist.sys.support_window_mishadow" "true"
+      cs_set_prop_mem_only "persist.sys.support_view_mishadow" "true"
+      cs_set_prop_mem_only "persist.sys.add_blurnoise_supported" "true"
+    elif [ "${CS_HYPEROS_MAJOR:-0}" -ge 3 ]; then
+      _cs_ravr=$(cs_max_uint 4 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
+      cs_set_prop_mem_only "persist.sys.advanced_visual_release" "$_cs_ravr"
+      cs_set_prop_mem_only "persist.sys.support_window_smoothcorner" "true"
+      cs_set_prop_mem_only "persist.sys.support_view_smoothcorner" "true"
+      cs_set_prop_mem_only "persist.sys.mi_shadow_supported" "true"
+      cs_set_prop_mem_only "persist.sys.support_window_mishadow" "true"
+      cs_set_prop_mem_only "persist.sys.support_view_mishadow" "true"
+      cs_set_prop_mem_only "persist.sys.add_blurnoise_supported" "true"
+    else
+      _cs_ravr=$(cs_max_uint 3 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
+      cs_set_prop_mem_only "persist.sys.background_blur_status_default" "true"
+      cs_set_prop_mem_only "persist.sys.background_blur_version" "2"
       cs_set_prop_mem_only "persist.sys.advanced_visual_release" "$_cs_ravr"
     fi
   fi
+
+  # 2. Re-assert active Camera Pro parallel processing flag when RAM/tier eligible
+  if [ "${EFF_FEAT_CAMERA_PRO:-0}" = "1" ] && [ "${CS_CAM_LEICA_SOURCE:-none}" != "native" ] && [ "${CS_EFF_TIER:-low}" != "low" ] && [ "${CS_RAM_MB:-0}" -ge 5500 ]; then
+    cs_set_prop_mem_only "persist.sys.camera.parallel_process" "true"
+  fi
+
+  # 3. Re-assert active Animation & Computility V1/V2 persist.sys.* contract
+  [ "${EFF_FEAT_ANIMATIONS:-0}" = "1" ] || return 0
+  cs_set_prop_mem_only "persist.sys.launch_response_optimization.enable" "true"
+  _cs_rhtv=$(cs_max_uint 3 "${CS_STOCK_HYPER_TRANS_V:-0}")
+  _cs_rcv2=$(cs_max_uint 2026 "${CS_STOCK_COMP_V2_VER:-0}")
   case "${CS_EFF_TIER:-low}" in
     flagship)
       _cs_rcpu=$(cs_max_uint 6 "${CS_STOCK_CPU_LEVEL:-0}")
@@ -272,15 +306,16 @@ cs_reassert_computility_props() {
       cs_set_prop_mem_only "persist.sys.computilityV2.cpulevel" "4"
       cs_set_prop_mem_only "persist.sys.computilityV2.gpulevel" "4"
       cs_set_prop_mem_only "persist.sys.computilityV2.devicelevel" "4"
-      cs_set_prop_mem_only "persist.sys.computilityV2.version" "2026"
+      cs_set_prop_mem_only "persist.sys.computilityV2.version" "$_cs_rcv2"
       cs_set_prop_mem_only "persist.sys.deviceLevelList" "$(cs_resolve_never_downgrade_level_list 3 3)"
       cs_set_prop_mem_only "persist.sys.hyper_transition" "true"
-      cs_set_prop_mem_only "persist.sys.hyper_transition_v" "3"
+      cs_set_prop_mem_only "persist.sys.hyper_transition_v" "$_cs_rhtv"
       cs_set_prop_mem_only "persist.sys.element_transition_supported" "true"
       cs_set_prop_mem_only "persist.sys.enable_parallel_sweep" "true"
+      cs_set_prop_mem_only "persist.sys.sf_charge_anim_supported" "true"
       cs_set_prop_mem_only "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop_mem_only "persist.hyper.barfollow_anim" "true"
-      cs_log "Re-asserted flagship computility (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=4) via resetprop -n."
+      cs_log "Re-asserted flagship computility & visual contract (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=4) via resetprop -n."
       ;;
     balanced_pro)
       _cs_rcpu=$(cs_max_uint 4 "${CS_STOCK_CPU_LEVEL:-0}")
@@ -291,15 +326,22 @@ cs_reassert_computility_props() {
       cs_set_prop_mem_only "persist.sys.computilityV2.cpulevel" "3"
       cs_set_prop_mem_only "persist.sys.computilityV2.gpulevel" "3"
       cs_set_prop_mem_only "persist.sys.computilityV2.devicelevel" "3"
-      cs_set_prop_mem_only "persist.sys.computilityV2.version" "2026"
+      cs_set_prop_mem_only "persist.sys.computilityV2.version" "$_cs_rcv2"
       cs_set_prop_mem_only "persist.sys.deviceLevelList" "$(cs_resolve_never_downgrade_level_list 2 3)"
       cs_set_prop_mem_only "persist.sys.hyper_transition" "true"
-      cs_set_prop_mem_only "persist.sys.hyper_transition_v" "3"
+      cs_set_prop_mem_only "persist.sys.hyper_transition_v" "$_cs_rhtv"
       cs_set_prop_mem_only "persist.sys.element_transition_supported" "true"
       cs_set_prop_mem_only "persist.sys.enable_parallel_sweep" "true"
       cs_set_prop_mem_only "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop_mem_only "persist.hyper.barfollow_anim" "true"
-      cs_log "Re-asserted balanced_pro computility (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=3) via resetprop -n."
+      cs_log "Re-asserted balanced_pro computility & visual contract (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=3) via resetprop -n."
+      ;;
+    low)
+      cs_set_prop_mem_only "persist.sys.deviceLevelList" "$(cs_resolve_never_downgrade_level_list 2 2)"
+      if [ "${CS_HYPEROS_MAJOR:-0}" -ge 3 ] && [ "${CS_STOCK_DEVICE_LEVEL:-0}" -lt 3 ]; then
+        cs_set_prop_mem_only "persist.sys.feature.island.shader" "false"
+      fi
+      cs_log "Re-asserted lite deviceLevelList & visual contract via resetprop -n."
       ;;
   esac
   return 0
@@ -339,37 +381,34 @@ cs_apply_feat_blur() {
   elif [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
     # Complete HyperOS 4+ Bionic Material & Advanced Textures v5 contract (strictly resetprop -n):
     # - Never-Downgrade advanced_visual_release: min 5 (preserves 6+ on future HOS 4.1+ ROMs)
-    # - Complete smoothcorner + window mishadow + blurnoise tokens prevent black Recents & stiff parallel corners
+    # - Full SmoothCorner + MiShadow (master+window+view) + BlurNoise + BackdropSampling across both
+    #   Balanced Pro and Max Flagship so SystemUI floating controls, cards & Recents never render half-textured.
     _cs_avr=$(cs_max_uint 5 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
     cs_set_prop "FEAT_BLUR" "persist.sys.advanced_visual_release" "$_cs_avr"
     cs_set_prop "FEAT_BLUR" "persist.sys.bionic_material_supported" "true"
     cs_set_prop "FEAT_BLUR" "persist.sys.support_window_smoothcorner" "true"
     cs_set_prop "FEAT_BLUR" "persist.sys.support_view_smoothcorner" "true"
+    cs_set_prop "FEAT_BLUR" "persist.sys.mi_shadow_supported" "true"
     cs_set_prop "FEAT_BLUR" "persist.sys.support_window_mishadow" "true"
+    cs_set_prop "FEAT_BLUR" "persist.sys.support_view_mishadow" "true"
     cs_set_prop "FEAT_BLUR" "persist.sys.add_blurnoise_supported" "true"
-    if [ "${CS_EFF_TIER:-low}" = "flagship" ] || [ "${CS_STOCK_DEVICE_LEVEL:-0}" -ge 3 ]; then
-      cs_set_prop "FEAT_BLUR" "persist.sys.mi_shadow_supported" "true"
-      cs_set_prop "FEAT_BLUR" "persist.sys.support_view_mishadow" "true"
-      cs_set_prop "FEAT_BLUR" "ro.miui.backdrop_sampling_enabled" "true"
-    fi
+    cs_set_prop "FEAT_BLUR" "ro.miui.backdrop_sampling_enabled" "true"
   elif [ "${CS_HYPEROS_MAJOR:-0}" -ge 3 ]; then
     # Complete HyperOS 3 Advanced Textures v4 contract (strictly resetprop -n):
     # - Never-Downgrade advanced_visual_release: min 4 (preserves 5+ on HOS 3.1/3.2 ROMs)
     # - Never overwrite persist.sys.background_blur_status_default so HyperOS Settings toggle stays consistent
-    # - Complete smoothcorner (window+view) + window mishadow + blurnoise tokens keep Recent Apps
-    #   translucent (zero black screen) and parallel app-switch corner morphing fluid.
-    # - Max Flagship (or native flagship GPU) completes full MiShadow + BackdropSampling shaders.
+    # - Synchronized SmoothCorner (window+view) + MiShadow (master+window+view) + BlurNoise + BackdropSampling
+    #   across both Balanced Pro and Max Flagship so SystemUI notification controls, floating pills & Recents
+    #   render uniformly without half-enabled visual artifacts (while Lite keeps Advanced Textures OFF).
     _cs_avr=$(cs_max_uint 4 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
     cs_set_prop "FEAT_BLUR" "persist.sys.advanced_visual_release" "$_cs_avr"
     cs_set_prop "FEAT_BLUR" "persist.sys.support_window_smoothcorner" "true"
     cs_set_prop "FEAT_BLUR" "persist.sys.support_view_smoothcorner" "true"
+    cs_set_prop "FEAT_BLUR" "persist.sys.mi_shadow_supported" "true"
     cs_set_prop "FEAT_BLUR" "persist.sys.support_window_mishadow" "true"
+    cs_set_prop "FEAT_BLUR" "persist.sys.support_view_mishadow" "true"
     cs_set_prop "FEAT_BLUR" "persist.sys.add_blurnoise_supported" "true"
-    if [ "${CS_EFF_TIER:-low}" = "flagship" ] || [ "${CS_STOCK_DEVICE_LEVEL:-0}" -ge 3 ]; then
-      cs_set_prop "FEAT_BLUR" "persist.sys.mi_shadow_supported" "true"
-      cs_set_prop "FEAT_BLUR" "persist.sys.support_view_mishadow" "true"
-      cs_set_prop "FEAT_BLUR" "ro.miui.backdrop_sampling_enabled" "true"
-    fi
+    cs_set_prop "FEAT_BLUR" "ro.miui.backdrop_sampling_enabled" "true"
   else
     _cs_avr=$(cs_max_uint 3 "${CS_STOCK_ADV_VISUAL_RELEASE:-0}")
     cs_set_prop "FEAT_BLUR" "persist.sys.background_blur_status_default" "true"

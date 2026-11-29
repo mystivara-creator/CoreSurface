@@ -77,9 +77,12 @@ cs_probe_stock_capabilities() {
   CS_STOCK_CPU_LEVEL="0"
   CS_STOCK_GPU_LEVEL="0"
   CS_STOCK_ADV_VISUAL_RELEASE="0"
+  CS_STOCK_HYPER_TRANS_V="0"
+  CS_STOCK_COMP_V2_VER="0"
   export CS_STOCK_DEVICE_LEVEL CS_STOCK_HAS_BLUR CS_STOCK_HAS_EXPERT_COLOR \
     CS_STOCK_BLURS_EXPENSIVE CS_STOCK_LOW_RAM CS_STOCK_DEVICE_LEVEL_LIST \
-    CS_STOCK_CPU_LEVEL CS_STOCK_GPU_LEVEL CS_STOCK_ADV_VISUAL_RELEASE
+    CS_STOCK_CPU_LEVEL CS_STOCK_GPU_LEVEL CS_STOCK_ADV_VISUAL_RELEASE \
+    CS_STOCK_HYPER_TRANS_V CS_STOCK_COMP_V2_VER
 
   _cs_sdir=${CS_STATE_DIR:-${CORESURFACE_STATE_DIR:-/data/adb/coresurface}}
   _cs_snap_file="${_cs_sdir}/stock_caps.prop"
@@ -104,6 +107,8 @@ cs_probe_stock_capabilities() {
           STOCK_CPU_LEVEL) cs_is_uint "$_cs_sv" && CS_STOCK_CPU_LEVEL="$_cs_sv" ;;
           STOCK_GPU_LEVEL) cs_is_uint "$_cs_sv" && CS_STOCK_GPU_LEVEL="$_cs_sv" ;;
           STOCK_ADV_VISUAL_RELEASE) cs_is_uint "$_cs_sv" && CS_STOCK_ADV_VISUAL_RELEASE="$_cs_sv" ;;
+          STOCK_HYPER_TRANS_V) cs_is_uint "$_cs_sv" && CS_STOCK_HYPER_TRANS_V="$_cs_sv" ;;
+          STOCK_COMP_V2_VER) cs_is_uint "$_cs_sv" && CS_STOCK_COMP_V2_VER="$_cs_sv" ;;
         esac
       done < "$_cs_snap_file"
       return 0
@@ -125,6 +130,14 @@ cs_probe_stock_capabilities() {
   _cs_savr=$(cs_getprop "persist.sys.advanced_visual_release")
   if cs_is_uint "$_cs_savr"; then
     CS_STOCK_ADV_VISUAL_RELEASE="$_cs_savr"
+  fi
+  _cs_shtv=$(cs_getprop "persist.sys.hyper_transition_v")
+  if cs_is_uint "$_cs_shtv"; then
+    CS_STOCK_HYPER_TRANS_V="$_cs_shtv"
+  fi
+  _cs_scv2=$(cs_getprop "persist.sys.computilityV2.version")
+  if cs_is_uint "$_cs_scv2"; then
+    CS_STOCK_COMP_V2_VER="$_cs_scv2"
   fi
   if [ "$(cs_getprop "ro.sf.blurs_are_expensive")" = "1" ]; then
     CS_STOCK_BLURS_EXPENSIVE="1"
@@ -151,14 +164,14 @@ cs_probe_stock_capabilities() {
   fi
 
   if [ -n "$_cs_stock_xml" ]; then
-    _cs_xlvl=$(sed -n 's/.*<integer name="device_level">[[:space:]]*\([0-9][0-9]*\)[[:space:]]*<\/integer>.*/\1/p' "$_cs_stock_xml" 2>/dev/null | head -n 1 || true)
+    _cs_xlvl=$(sed -n 's/^[[:space:]]*<integer name="device_level">[[:space:]]*\([0-9][0-9]*\)[[:space:]]*<\/integer>.*/\1/p' "$_cs_stock_xml" 2>/dev/null | head -n 1 || true)
     if cs_is_uint "$_cs_xlvl" && [ "$_cs_xlvl" -gt "$CS_STOCK_DEVICE_LEVEL" ]; then
       CS_STOCK_DEVICE_LEVEL="$_cs_xlvl"
     fi
-    if grep -q '<bool name="support_background_blur">[[:space:]]*true[[:space:]]*</bool>' "$_cs_stock_xml" 2>/dev/null; then
+    if grep -E -q '^[[:space:]]*<bool name="support_background_blur">[[:space:]]*true[[:space:]]*</bool>' "$_cs_stock_xml" 2>/dev/null; then
       CS_STOCK_HAS_BLUR="1"
     fi
-    if grep -q '<bool name="support_display_expert_mode">[[:space:]]*true[[:space:]]*</bool>' "$_cs_stock_xml" 2>/dev/null; then
+    if grep -E -q '^[[:space:]]*<bool name="support_display_expert_mode">[[:space:]]*true[[:space:]]*</bool>' "$_cs_stock_xml" 2>/dev/null; then
       CS_STOCK_HAS_EXPERT_COLOR="1"
     fi
   fi
@@ -177,6 +190,8 @@ cs_probe_stock_capabilities() {
       printf 'STOCK_CPU_LEVEL=%s\n' "$CS_STOCK_CPU_LEVEL"
       printf 'STOCK_GPU_LEVEL=%s\n' "$CS_STOCK_GPU_LEVEL"
       printf 'STOCK_ADV_VISUAL_RELEASE=%s\n' "$CS_STOCK_ADV_VISUAL_RELEASE"
+      printf 'STOCK_HYPER_TRANS_V=%s\n' "$CS_STOCK_HYPER_TRANS_V"
+      printf 'STOCK_COMP_V2_VER=%s\n' "$CS_STOCK_COMP_V2_VER"
     } > "$_cs_snap_tmp" 2>/dev/null; then
       mv -f "$_cs_snap_tmp" "$_cs_snap_file" 2>/dev/null || rm -f "$_cs_snap_tmp" 2>/dev/null || true
     else

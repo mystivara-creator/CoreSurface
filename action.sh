@@ -1,11 +1,21 @@
 #!/system/bin/sh
-# CoreSurface v1.4.1 - Root Manager Action Button (KernelSU-Next / Magisk 28+ / APatch)
+# CoreSurface - Root Manager Action Button (KernelSU-Next / Magisk 28+ / APatch)
 # Runs instant live hot-sync & re-verification and prints a clean diagnostic summary.
 
 MODDIR=${CORESURFACE_MODDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
+_cs_ver=""
+if [ -r "$MODDIR/module.prop" ]; then
+  while IFS='=' read -r _k _v || [ -n "$_k" ]; do
+    if [ "$_k" = "version" ]; then
+      _cs_ver=$(printf '%s' "$_v" | tr -d '\r')
+      break
+    fi
+  done < "$MODDIR/module.prop"
+fi
+_cs_ver=${_cs_ver:-v1.4.2}
 
 printf '================================================\n'
-printf '  CoreSurface v1.4.1 - Live Sync & Diagnostics\n'
+printf '  CoreSurface %s - Live Sync & Diagnostics\n' "$_cs_ver"
 printf '================================================\n'
 
 if [ ! -r "$MODDIR/lib/webui_ctl.sh" ]; then

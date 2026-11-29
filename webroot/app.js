@@ -1,6 +1,14 @@
 'use strict';
 
 const CTL_SCRIPT = '/data/adb/modules/coresurface/lib/webui_ctl.sh';
+const VALID_TIERS = new Set(['auto', 'low', 'balanced_pro', 'flagship']);
+const VALID_KEYS = new Set([
+  'FEAT_AOD_UNLOCK', 'FEAT_FLAGSHIP_AUDIO', 'FEAT_FLAGSHIP_SUITE',
+  'FEAT_CAMERA_PRO', 'FEAT_LEICA_BRIDGE', 'FEAT_BLUR', 'FEAT_ANIMATIONS',
+  'FEAT_XML_PATCHER', 'FEAT_RRO_OVERLAYS', 'FEAT_VIDEO_DEPTH',
+  'FEAT_MULTITASK', 'FEAT_DISPLAY_HZ', 'FEAT_COLOR_EXPERT'
+]);
+const VALID_VALS = new Set(['0', '1', 'auto']);
 let uiBusy = false;
 
 function ksuExec(cmd) {
@@ -169,6 +177,19 @@ async function refreshStatus() {
       throw new Error('Incomplete status response');
     }
 
+    // Keep version strings synchronized with module.prop (Single Source of Truth)
+    if (kv.module_version) {
+      document.title = 'CoreSurface ' + kv.module_version;
+      const subEl = document.querySelector('.subtitle');
+      if (subEl) {
+        subEl.textContent = kv.module_version + ' · Standalone HyperOS 3/4 Flagship Experience';
+      }
+      const footEl = document.querySelector('.footer-note');
+      if (footEl) {
+        footEl.textContent = 'CoreSurface ' + kv.module_version + ' · Mystivara Ecosystem';
+      }
+    }
+
     // Watchdog badge
     const wdBadge = document.getElementById('watchdog-badge');
     const safeBanner = document.getElementById('safemode-banner');
@@ -240,8 +261,8 @@ async function refreshStatus() {
     tierPill.className = 'pill on';
     tierPill.textContent = kv.eff_tier_label || kv.eff_tier || 'Auto';
 
-    // Controls
-    setSegmentValue('FEAT_AOD_UNLOCK', kv.cfg_feat_aod_unlock || '1');
+    // Controls (reflect resolved effective state consistently across all tiers including motion_only)
+    setSegmentValue('FEAT_AOD_UNLOCK', kv.eff_feat_aod_unlock === '1' ? '1' : '0');
     setSegmentValue('FEAT_FLAGSHIP_AUDIO', kv.eff_feat_flagship_audio === '1' ? '1' : '0');
     setSegmentValue('FEAT_FLAGSHIP_SUITE', kv.eff_feat_flagship_suite === '1' ? '1' : '0');
     setSegmentValue('FEAT_CAMERA_PRO', kv.cfg_feat_camera_pro === '0' ? '0' : '1');
@@ -304,7 +325,9 @@ async function refreshStatus() {
     const romStr = (kv.rom_family || '').toUpperCase() + ' ' + (kv.rom_version || '') + ' · SDK ' + (kv.android_sdk || '-');
     const blurMode = kv.eff_tier === 'motion_only'
       ? 'Factory Flagship (Full Passthrough)'
-      : (kv.eff_feat_adv_textures === '1' ? 'Full Blur (HOS3/4 Safe)' : 'Standard Blur (No Adv. Textures)');
+      : (kv.eff_feat_blur !== '1'
+        ? 'Blur Disabled'
+        : (kv.eff_feat_adv_textures === '1' ? 'Full Blur (HOS3/4 Safe)' : 'Standard Blur (No Adv. Textures)'));
     const colorMode = (kv.eff_feat_color_expert === '1' || kv.stock_has_expert_color === '1')
       ? 'Custom Color ON'
       : 'Stock Color';
@@ -313,8 +336,14 @@ async function refreshStatus() {
     const camSummaryStr = 'HAL ' + (kv.cam_hal_level || 'UNKNOWN')
       + ' · ' + (kv.cam_isp || 'generic').toUpperCase()
       + ' · Leica ' + (kv.cam_leica_source || 'none');
+    const bugPreview = bugsList.length > 3
+      ? bugsList.slice(0, 3).join(', ') + ' +' + (bugsList.length - 3)
+      : bugsList.join(', ');
     const bugSummary = (kv.os_bugs_mitigated || '0') + '/' + (kv.os_bugs_detected || '0') + ' mitigated'
-      + (kv.os_bugs_csv ? (' (' + kv.os_bugs_csv.split(',').slice(0, 3).join(', ') + ')') : '');
+      + (bugPreview ? (' (' + bugPreview + ')') : '');
+    const rroTotal = Number(kv.verify_rro_total || 0) > 0
+      ? kv.verify_rro_total
+      : (kv.rro_staged_count || '0');
 
     summary.replaceChildren(
       makeKvRow('ROM & RAM', romStr + ' · ' + (kv.ram_mb || '0') + ' MB'),
@@ -324,7 +353,7 @@ async function refreshStatus() {
       makeKvRow('OS Bug Logic', bugSummary),
       makeKvRow('Standalone Layer 1', 'Props ' + (kv.verify_props_matched || '0') + '/' + (kv.verify_props_total || '0')
         + ' · XML ' + (kv.verify_xml_mount || kv.xml_status || '-')
-        + ' · RRO ' + (kv.verify_rro_active || '0') + '/' + (kv.verify_rro_total || kv.rro_staged_count || '0'))
+        + ' · RRO ' + (kv.verify_rro_active || '0') + '/' + rroTotal)
     );
 
     document.getElementById('diag-log').textContent = logs.join('\n') || 'No log entries yet.';
@@ -346,6 +375,10 @@ async function runAction(toastBusy, fn) {
 }
 
 async function selectTier(tier) {
+  if (!VALID_TIERS.has(tier)) {
+    setToast('Invalid tier selection.');
+    return;
+  }
   await runAction('Saving Tier Mode "' + tier + '"…', async () => {
     try {
       const res = await ksuExec(CTL_SCRIPT + ' tier ' + tier);
@@ -359,6 +392,10 @@ async function selectTier(tier) {
 }
 
 async function updateConfig(key, value) {
+  if (!VALID_KEYS.has(key) || !VALID_VALS.has(value)) {
+    setToast('Invalid config toggle.');
+    return;
+  }
   await runAction('Saving ' + key + '=' + value + '…', async () => {
     try {
       const res = await ksuExec(CTL_SCRIPT + ' set ' + key + ' ' + value);

@@ -157,71 +157,75 @@ cs_rro_stage() {
   return 0
 }
 
-# Helper: run `cmd overlay ...` across Android 15/16 KernelSU Binder contexts (direct -> su 2000 -> runcon u:r:shell:s0 -> setuidgid)
-_cs_rro_cmd_overlay() {
-  _cs_rc_out=$(cmd overlay "$@" 2>&1)
-  _cs_rc_st=$?
-  case "$_cs_rc_out" in
-    *Failure*|*Exception*|*Error*|*Binder*|*Permission*) _cs_rc_st=1 ;;
+_cs_rro_find_busybox() {
+  for _cs_rbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+    if [ -x "$_cs_rbb" ]; then
+      printf '%s' "$_cs_rbb"
+      return 0
+    fi
+  done
+  if command -v busybox >/dev/null 2>&1; then
+    command -v busybox
+    return 0
+  fi
+  return 1
+}
+
+_cs_rro_is_err_output() {
+  case "$1" in
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*) return 0 ;;
+    *) return 1 ;;
   esac
+}
+
+# Helper: run `cmd overlay ...` across Android 15/16 KernelSU Binder contexts (direct -> runcon u:r:shell:s0 -> su 2000 -> su_shell -> setuidgid)
+_cs_rro_cmd_overlay() {
+  _cs_rc_out=$(cmd overlay "$@" </dev/null 2>&1)
+  _cs_rc_st=$?
+  _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
   if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
     printf '%s' "$_cs_rc_out"
     return 0
   fi
 
-  if command -v runcon >/dev/null 2>&1; then
-    for _cs_rbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
-      if [ -x "$_cs_rbb" ]; then
-        _cs_rc_out=$(runcon u:r:shell:s0 "$_cs_rbb" setuidgid 2000 cmd overlay "$@" 2>&1)
-        _cs_rc_st=$?
-        case "$_cs_rc_out" in
-          *Failure*|*Exception*|*Error*|*Binder*|*Permission*) _cs_rc_st=1 ;;
-        esac
-        if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
-          printf '%s' "$_cs_rc_out"
-          return 0
-        fi
-        break
-      fi
-    done
+  _cs_rro_bb=$(_cs_rro_find_busybox || true)
+  if [ -n "$_cs_rro_bb" ] && command -v runcon >/dev/null 2>&1; then
+    _cs_rc_out=$(runcon u:r:shell:s0 "$_cs_rro_bb" setuidgid 2000 cmd overlay "$@" </dev/null 2>&1)
+    _cs_rc_st=$?
+    _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
+    if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
+      printf '%s' "$_cs_rc_out"
+      return 0
+    fi
   fi
 
   if command -v su >/dev/null 2>&1; then
-    _cs_rc_out=$(su 2000 -c "cmd overlay $*" 2>&1)
+    _cs_rc_out=$(su 2000 -c "cmd overlay $*" </dev/null 2>&1)
     _cs_rc_st=$?
-    case "$_cs_rc_out" in
-      *Failure*|*Exception*|*Error*|*Binder*|*Permission*) _cs_rc_st=1 ;;
-    esac
+    _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
     if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
       printf '%s' "$_cs_rc_out"
       return 0
     fi
 
-    _cs_rc_out=$(su --context u:r:shell:s0 2000 -c "cmd overlay $*" 2>&1)
+    _cs_rc_out=$(su --context u:r:shell:s0 2000 -c "cmd overlay $*" </dev/null 2>&1)
     _cs_rc_st=$?
-    case "$_cs_rc_out" in
-      *Failure*|*Exception*|*Error*|*Binder*|*Permission*) _cs_rc_st=1 ;;
-    esac
+    _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
     if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
       printf '%s' "$_cs_rc_out"
       return 0
     fi
   fi
 
-  for _cs_rbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
-    if [ -x "$_cs_rbb" ]; then
-      _cs_rc_out=$("$_cs_rbb" setuidgid 2000 cmd overlay "$@" 2>&1)
-      _cs_rc_st=$?
-      case "$_cs_rc_out" in
-        *Failure*|*Exception*|*Error*|*Binder*|*Permission*) _cs_rc_st=1 ;;
-      esac
-      if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
-        printf '%s' "$_cs_rc_out"
-        return 0
-      fi
-      break
+  if [ -n "$_cs_rro_bb" ]; then
+    _cs_rc_out=$("$_cs_rro_bb" setuidgid 2000 cmd overlay "$@" </dev/null 2>&1)
+    _cs_rc_st=$?
+    _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
+    if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
+      printf '%s' "$_cs_rc_out"
+      return 0
     fi
-  done
+  fi
   return 1
 }
 
@@ -250,6 +254,12 @@ cs_rro_enable_staged() {
 
   if [ "$_cs_en_count" -gt 0 ]; then
     cs_log "RRO Manager: enabled ${_cs_en_count} registered overlay(s) via OverlayManagerService."
+    # Refresh list cache post-enable so verifier.sh reads the live [x] state via the same transport
+    _cs_ov_list_post=$(_cs_rro_cmd_overlay list --user 0 || true)
+    if [ -n "$_cs_ov_list_post" ]; then
+      CS_RRO_OV_LIST_CACHE="$_cs_ov_list_post"
+      export CS_RRO_OV_LIST_CACHE
+    fi
   else
     CS_RRO_OV_LIST_CACHE="$_cs_ov_list"
     export CS_RRO_OV_LIST_CACHE

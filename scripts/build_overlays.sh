@@ -1,5 +1,5 @@
 #!/bin/sh
-# CoreSurface v1.0.0 - Clean-Room RRO Overlay APK Builder (POSIX sh)
+# CoreSurface - Clean-Room RRO Overlay APK Builder (POSIX sh)
 # Compiles XML sources in overlays-src/ into signed RRO APKs in build/overlays/.
 # Supports Android SDK aapt2 (GitHub Actions ubuntu-latest) and system aapt (local Linux).
 

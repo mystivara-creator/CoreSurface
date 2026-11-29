@@ -16,7 +16,7 @@ cs_verify_set() {
 
 cs_verify_is_settings_err() {
   case "$1" in
-    *Failure*|*Exception*|*Error*|*Binder*) return 0 ;;
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -34,7 +34,7 @@ cs_verify_settings_get() {
     return 1
   fi
 
-  _cs_vsg_out=$(settings --user 0 get "$_cs_vsg_ns" "$_cs_vsg_key" 2>&1)
+  _cs_vsg_out=$(settings --user 0 get "$_cs_vsg_ns" "$_cs_vsg_key" </dev/null 2>&1)
   _cs_vsg_rc=$?
   _cs_vsg_line=$(printf '%s\n' "$_cs_vsg_out" | head -n 1 | tr -d '\r')
   if [ "$_cs_vsg_rc" -eq 0 ] && [ -n "$_cs_vsg_line" ] && ! cs_verify_is_settings_err "$_cs_vsg_line"; then
@@ -43,7 +43,7 @@ cs_verify_settings_get() {
   fi
 
   if command -v su >/dev/null 2>&1; then
-    _cs_vsg_out=$(su 2000 -c "settings --user 0 get '${_cs_vsg_ns}' '${_cs_vsg_key}'" 2>&1)
+    _cs_vsg_out=$(su 2000 -c "settings --user 0 get '${_cs_vsg_ns}' '${_cs_vsg_key}'" </dev/null 2>&1)
     _cs_vsg_rc=$?
     _cs_vsg_line=$(printf '%s\n' "$_cs_vsg_out" | head -n 1 | tr -d '\r')
     if [ "$_cs_vsg_rc" -eq 0 ] && [ -n "$_cs_vsg_line" ] && ! cs_verify_is_settings_err "$_cs_vsg_line"; then
@@ -52,7 +52,7 @@ cs_verify_settings_get() {
     fi
   fi
 
-  _cs_vsg_out=$(settings get "$_cs_vsg_ns" "$_cs_vsg_key" 2>&1)
+  _cs_vsg_out=$(settings get "$_cs_vsg_ns" "$_cs_vsg_key" </dev/null 2>&1)
   _cs_vsg_rc=$?
   _cs_vsg_line=$(printf '%s\n' "$_cs_vsg_out" | head -n 1 | tr -d '\r')
   if [ "$_cs_vsg_rc" -eq 0 ] && [ -n "$_cs_vsg_line" ] && ! cs_verify_is_settings_err "$_cs_vsg_line"; then
@@ -151,28 +151,39 @@ cs_verify_rro_overlays() {
 
   _cs_ov_out=${CS_RRO_OV_LIST_CACHE:-}
   if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    _cs_ov_out=$(cmd overlay list --user 0 2>&1 || true)
-  fi
-  if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    if command -v su >/dev/null 2>&1; then
-      _cs_ov_out=$(su 2000 -c "cmd overlay list --user 0" 2>&1 || true)
+    if command -v _cs_rro_cmd_overlay >/dev/null 2>&1; then
+      _cs_ov_out=$(_cs_rro_cmd_overlay list --user 0 || true)
     fi
   fi
   if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    if command -v su >/dev/null 2>&1; then
-      _cs_ov_out=$(su --context u:r:shell:s0 2000 -c "cmd overlay list --user 0" 2>&1 || true)
-    fi
+    _cs_ov_out=$(cmd overlay list --user 0 </dev/null 2>&1 || true)
   fi
   if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    for _cs_vbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
-      if [ -x "$_cs_vbb" ]; then
-        _cs_ov_out=$("$_cs_vbb" setuidgid 2000 cmd overlay list --user 0 2>&1 || true)
+    _cs_vbb=""
+    for _cs_cand_bb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+      if [ -x "$_cs_cand_bb" ]; then
+        _cs_vbb="$_cs_cand_bb"
         break
       fi
     done
+    if [ -z "$_cs_vbb" ] && command -v busybox >/dev/null 2>&1; then
+      _cs_vbb=$(command -v busybox)
+    fi
+    if [ -n "$_cs_vbb" ] && command -v runcon >/dev/null 2>&1; then
+      _cs_ov_out=$(runcon u:r:shell:s0 "$_cs_vbb" setuidgid 2000 cmd overlay list --user 0 </dev/null 2>&1 || true)
+    fi
+    if { [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; } && command -v su >/dev/null 2>&1; then
+      _cs_ov_out=$(su 2000 -c "cmd overlay list --user 0" </dev/null 2>&1 || true)
+    fi
+    if { [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; } && command -v su >/dev/null 2>&1; then
+      _cs_ov_out=$(su --context u:r:shell:s0 2000 -c "cmd overlay list --user 0" </dev/null 2>&1 || true)
+    fi
+    if { [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; } && [ -n "$_cs_vbb" ]; then
+      _cs_ov_out=$("$_cs_vbb" setuidgid 2000 cmd overlay list --user 0 </dev/null 2>&1 || true)
+    fi
   fi
   if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    _cs_ov_out=$(cmd overlay list 2>&1 || true)
+    _cs_ov_out=$(cmd overlay list </dev/null 2>&1 || true)
   fi
   if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
     cs_log "Verifier: cmd overlay list unavailable or Binder error; skipping RRO verification."

@@ -748,7 +748,7 @@ assert_file_contains "$SB_SETTINGS_DB" "global|disable_window_blurs=0" "hot-sync
 _diag=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" diag-report)
 printf '%s\n' "$_diag" > "$SB/diag.txt"
-assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.4.1 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.4.1 header"
+assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.4.2 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.4.2 header"
 assert_file_contains "$SB/diag.txt" "Custom Color Expert:" "diag-report includes Custom Color Expert status"
 assert_file_contains "$SB/diag.txt" "AOD Unlock:" "diag-report includes AOD Unlock status"
 
@@ -1045,8 +1045,8 @@ run_service
 _act_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
   CORESURFACE_MEMINFO="$SB_MEMINFO" sh "$SB_MOD/action.sh")
 printf '%s\n' "$_act_out" > "$SB/action.out"
-assert_file_contains "$SB/action.out" "CoreSurface v1.4.1 - Live Sync & Diagnostics" "action.sh prints live sync banner"
-assert_file_contains "$SB/action.out" "=== CoreSurface v1.4.1 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
+assert_file_contains "$SB/action.out" "CoreSurface v1.4.2 - Live Sync & Diagnostics" "action.sh prints live sync banner"
+assert_file_contains "$SB/action.out" "=== CoreSurface v1.4.2 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
 
 # Test uninstall.sh cleanly removes state directory
 PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
@@ -1308,16 +1308,16 @@ assert_file_contains "$SB_PROPS_LOG" "ro.launcher.blur.appLaunch=1" "Native flag
 assert_file_contains "$SB_PROPS_LOG" "persist.sys.multi_task.mask_blur_enable=true" "Native flagship GPU retains Recents mask blur"
 
 # ---------------------------------------------------------------------------
-printf '=== Test 23: v1.4.1 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
+printf '=== Test 23: v1.4.2 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
 setup_sandbox "t23_v140_english_and_binder_cb"
 write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
 write_mock_meminfo "7500000"
 write_sample_xml "$SB_XML_DIR1/kunzite.xml"
 
-assert_file_contains "$REPO_ROOT/module.prop" "version=v1.4.1" "module.prop is at v1.4.1"
-assert_file_contains "$REPO_ROOT/module.prop" "versionCode=141" "module.prop is at versionCode=141"
+assert_file_contains "$REPO_ROOT/module.prop" "version=v1.4.2" "module.prop is at v1.4.2"
+assert_file_contains "$REPO_ROOT/module.prop" "versionCode=142" "module.prop is at versionCode=142"
 assert_file_contains "$REPO_ROOT/webroot/index.html" '<html lang="en">' "WebUI declares English locale (lang=en)"
-assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.4.1' "WebUI displays v1.4.1 badge"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.4.2' "WebUI displays v1.4.2 badge"
 assert_file_contains "$REPO_ROOT/customize.sh" 'SELECT CORESURFACE TIER MODE' "Volume-key installer prompts are in English"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'window_animation_scale' "CoreSurface never touches Developer Options window_animation_scale"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'transition_animation_scale' "CoreSurface never touches Developer Options transition_animation_scale"
@@ -1495,7 +1495,7 @@ _t26_diag_out="$SB/exports/coresurface-diag.txt"
 _t26_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" export-diag "$_t26_diag_out")
 assert_eq "$_t26_out" "Diagnostic exported to $_t26_diag_out" "webui_ctl export-diag reports exported file path"
-assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.4.1 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.4.1 report header"
+assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.4.2 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.4.2 report header"
 assert_file_contains "$_t26_diag_out" "Camera Engine:" "Exported diagnostic file includes Camera Engine telemetry"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Camera Pro Engine" "WebUI displays Camera Pro Engine toggle card"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Leica Camera Bridge" "WebUI displays Leica Camera Bridge card"
@@ -1854,6 +1854,207 @@ assert_file_contains "$SB/t30_status.txt" "cam_readiness_profile=HOS3-SDK36-SNAP
 assert_file_contains "$REPO_ROOT/overlays-src/thememanager/AndroidManifest.xml" 'android:isStatic="false"' "ThemeManager RRO is mutable for GetApps-updated HyperOS 3 activation"
 assert_file_contains "$REPO_ROOT/overlays-src/miuiaod/AndroidManifest.xml" 'android:isStatic="false"' "MiuiAod RRO is mutable for GetApps-updated HyperOS 3 activation"
 assert_file_contains "$REPO_ROOT/lib/settings_tx.sh" "runcon_shell" "settings_tx.sh supports Android 16 runcon u:r:shell:s0 Binder transport"
+
+# ---------------------------------------------------------------------------
+printf '=== Test 31: Deep Audit Regression Suite (AdvTex Sync, Camera 4K30, 90Hz Round, Binder & WebUI Sync) ===\n'
+setup_sandbox "t31_deep_audit"
+write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
+printf 'persist.sys.hyper_transition_v=5\npersist.sys.computilityV2.version=2028\n' >> "$SB_PROPS_DB"
+write_mock_meminfo "7500000"
+cat > "$SB_XML_DIR1/kunzite.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<features>
+    <!-- <bool name="support_aod">false</bool> -->
+    <!-- <integer name="device_level">3</integer> -->
+    <bool name="support_background_blur">false</bool>
+    <integer-array name="fpsList">
+        <item>120</item>
+        <item>60</item>
+    </integer-array>
+</features>
+EOF
+
+# 31a + 31i: balanced_pro gets complete HOS3 Advanced Textures v4 contract & Never-Downgrade transition/V2 versions
+printf 'CS_TIER_MODE=balanced_pro\nFEAT_FLAGSHIP_AUDIO=0\nFEAT_FLAGSHIP_SUITE=0\n' > "$SB_STATE/config.prop"
+# 31d: Fractional 89.99999Hz panel rounds cleanly to 90Hz -> sorted 120, 90, 60 in fpsList & comments ignored
+cat > "$SB/display_frac90.txt" <<'EOF'
+  mSupportedModes=[{id=1, width=1080, height=2400, fps=119.980003}, {id=2, width=1080, height=2400, fps=89.999992}, {id=3, width=1080, height=2400, fps=59.940002}]
+EOF
+(
+  PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_DUMPSYS_DISPLAY="$SB/display_frac90.txt" \
+    sh -c '. "$1/lib/detect.sh"; . "$1/lib/watchdog.sh"; . "$1/lib/xml_patcher.sh"; cs_probe_hw_fps' sh "$SB_MOD"
+)
+assert_file_contains "$SB_STATE/hw_fps.list" "60 90 120" "Fractional DSI panel fps (59.94/89.99999/119.98) rounds cleanly to 60 90 120"
+
+run_post_fs_data
+assert_file_contains "$SB_STATE/state.prop" "BOOT_EFF_TIER=balanced_pro" "post-fs-data records BOOT_EFF_TIER for pre-reboot WebUI verification guard"
+assert_file_contains "$SB_PROPS_LOG" "persist.sys.mi_shadow_supported=true" "balanced_pro syncs master persist.sys.mi_shadow_supported=true"
+assert_file_contains "$SB_PROPS_LOG" "persist.sys.support_window_mishadow=true" "balanced_pro syncs persist.sys.support_window_mishadow=true"
+assert_file_contains "$SB_PROPS_LOG" "persist.sys.support_view_mishadow=true" "balanced_pro syncs persist.sys.support_view_mishadow=true"
+assert_file_contains "$SB_PROPS_LOG" "ro.miui.backdrop_sampling_enabled=true" "balanced_pro syncs ro.miui.backdrop_sampling_enabled=true"
+assert_file_contains "$SB_PROPS_LOG" "ro.launcher.blur.appLaunch=0" "balanced_pro keeps ultra-light ro.launcher.blur.appLaunch=0"
+assert_file_not_contains "$SB_PROPS_LOG" "persist.sys.background_blur_status_default=true" "HOS3 balanced_pro never forces legacy background_blur_status_default=true"
+assert_file_not_contains "$SB_PROPS_LOG" "persist.sys.launcher_blur_supported=true" "HOS3 non-flagship keeps launcher_blur_supported omitted to prevent -1 Screen blink"
+assert_file_contains "$SB_PROPS_LOG" "persist.sys.hyper_transition_v=5" "Never-Downgrade preserves higher stock persist.sys.hyper_transition_v=5"
+assert_file_contains "$SB_PROPS_LOG" "persist.sys.computilityV2.version=2028" "Never-Downgrade preserves higher stock persist.sys.computilityV2.version=2028"
+assert_file_contains "$SB_STATE/work/device_features.xml" '<!-- <bool name="support_aod">false</bool> -->' "XML patcher passes commented-out tags through untouched"
+assert_file_contains "$SB_STATE/work/device_features.xml" '    <bool name="support_aod">true</bool>' "XML patcher appends real support_aod=true when only a commented tag existed"
+_t31_fps_seq=$(awk '/<integer-array name="fpsList">/{f=1;next} /<\/integer-array>/{f=0} f && /<item>/{gsub(/[^0-9]/,""); printf "%s ", $0}' "$SB_STATE/work/device_features.xml")
+assert_eq "$_t31_fps_seq" "120 90 60 " "XML patcher inserts <item>90</item> in clean descending order (120 90 60)"
+
+# 31b: Post-boot cs_reassert_computility_props re-asserts full blur contract even if FEAT_ANIMATIONS=0
+: > "$SB_PROPS_LOG"
+(
+  PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+    sh -c '
+      . "$1/lib/detect.sh"; . "$1/lib/watchdog.sh"; . "$1/lib/props.sh"
+      cs_detect_rom; cs_detect_ram_tier
+      EFF_FEAT_BLUR=1; EFF_FEAT_ADV_TEXTURES=1; EFF_FEAT_ANIMATIONS=0; CS_EFF_TIER=balanced_pro
+      cs_reassert_computility_props
+    ' sh "$SB_MOD"
+)
+assert_file_contains "$SB_PROPS_LOG" "persist.sys.mi_shadow_supported=true" "Post-boot re-assert restores persist.sys.mi_shadow_supported even when FEAT_ANIMATIONS=0"
+assert_file_contains "$SB_PROPS_LOG" "persist.sys.support_view_mishadow=true" "Post-boot re-assert restores persist.sys.support_view_mishadow even when FEAT_ANIMATIONS=0"
+assert_file_contains "$SB_PROPS_LOG" "persist.sys.add_blurnoise_supported=true" "Post-boot re-assert restores persist.sys.add_blurnoise_supported even when FEAT_ANIMATIONS=0"
+
+# 31c: Camera2 4K@30fps must NOT false-positive as 4K@60 (2160 contains 60!), and vendor tag must reset in_caps
+cat > "$SB/cam_4k30_only.txt" <<'EOF'
+== Camera device 0 static info: ==
+  android.info.supportedHardwareLevel (b0000): byte[1]
+    [1 ]
+  android.request.availableCapabilities (d0009): byte[2]
+    [BACKWARD_COMPATIBLE MANUAL_SENSOR]
+  com.xiaomi.camera.RAW_PREVIEW (80000001): byte[1]
+    [RAW]
+  Stream 3840x2160 30fps minDuration=33333333
+EOF
+(
+  PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_DUMPSYS_CAMERA="$SB/cam_4k30_only.txt" \
+    CORESURFACE_MODULES_DIR="$SB/empty_mods" \
+    sh -c '. "$1/lib/detect.sh"; . "$1/lib/watchdog.sh"; . "$1/lib/camera_probe.sh"; cs_detect_rom; cs_camera_probe_hardware 1' sh "$SB_MOD"
+)
+assert_file_contains "$SB_STATE/camera_caps.prop" "CAM_HAS_4K60=0" "4K@30fps stream (3840x2160 30fps) does NOT false-positive as 4K@60"
+assert_file_contains "$SB_STATE/camera_caps.prop" "CAM_HAS_RAW=0" "Vendor tag after availableCapabilities resets in_caps and does NOT false-positive RAW"
+
+# 31e: OS Bug Logic preserves early-boot mitigations into late scan & ignores stock advanced_visual_release=0
+setup_sandbox "t31e_os_bugs"
+write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
+printf 'persist.sys.advanced_visual_release=0\n' >> "$SB_PROPS_DB"
+write_mock_meminfo "7500000"
+write_sample_xml "$SB_XML_DIR1/kunzite.xml"
+printf '/dev/block/dm-0 /product/etc/device_features/kunzite.xml ext4 ro 0 0\n' > "$SB_PROC_MOUNTS"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4242\n'
+exit 0
+EOF
+chmod +x "$SB_BIN/pidof"
+run_post_fs_data
+assert_file_not_contains "$SB_STATE/os_bugs.state" "LEAKED_PERSIST_PROPS" "Stock persist.sys.advanced_visual_release=0 is NOT flagged as leaked prop"
+assert_file_contains "$SB_STATE/os_bugs.state" "SOFT_REBOOT_STALE_XML" "Early scan records SOFT_REBOOT_STALE_XML"
+run_service
+assert_file_contains "$SB_STATE/os_bugs.state" "SOFT_REBOOT_STALE_XML" "Late scan preserves early-boot SOFT_REBOOT_STALE_XML mitigation"
+
+# 31f: settings_tx preserves backup on failed rollback & uses runcon_shell for put/delete
+setup_sandbox "t31f_settings_tx"
+cat > "$SB_BIN/settings" <<'EOF'
+#!/bin/sh
+printf 'Permission Denial: Binder rejected root\n' >&2
+exit 1
+EOF
+chmod +x "$SB_BIN/settings"
+cat > "$SB_BIN/su" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
+chmod +x "$SB_BIN/su"
+printf 'global|disable_window_blurs=1\n' > "$SB_STATE/settings_backup.prop"
+(
+  PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" \
+    sh -c '. "$1/lib/watchdog.sh"; . "$1/lib/settings_tx.sh"; cs_settings_rollback_key global disable_window_blurs || true' sh "$SB_MOD"
+)
+assert_file_contains "$SB_STATE/settings_backup.prop" "global|disable_window_blurs=1" "Failed settings rollback preserves backup entry for retry"
+
+# 31g: WebUI tier switch preserves explicit user toggles & guards pre-reboot verify.state
+setup_sandbox "t31g_webui_tier"
+write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo "7500000"
+write_sample_xml "$SB_XML_DIR1/kunzite.xml"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4242\n'
+exit 0
+EOF
+chmod +x "$SB_BIN/pidof"
+printf 'CS_TIER_MODE=balanced_pro\nFEAT_FLAGSHIP_AUDIO=0\nFEAT_FLAGSHIP_SUITE=0\n' > "$SB_STATE/config.prop"
+run_post_fs_data
+run_service
+assert_file_contains "$SB_STATE/verify.state" "COMPAT_SCORE_PCT=100" "Booted balanced_pro verifies at 100%"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  sh "$SB_MOD/lib/webui_ctl.sh" tier flagship >/dev/null
+assert_file_contains "$SB_STATE/config.prop" "FEAT_FLAGSHIP_AUDIO=0" "Switching tier preserves explicit FEAT_FLAGSHIP_AUDIO=0 toggle"
+assert_file_contains "$SB_STATE/config.prop" "FEAT_FLAGSHIP_SUITE=0" "Switching tier preserves explicit FEAT_FLAGSHIP_SUITE=0 toggle"
+assert_file_contains "$SB_STATE/verify.state" "COMPAT_SCORE_PCT=100" "Pre-reboot tier switch does NOT corrupt booted verify.state score"
+
+# 31h: Android 16 RRO activation refreshes cache via runcon u:r:shell:s0 so verifier reports verified_active
+setup_sandbox "t31h_rro_runcon"
+write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo "7500000"
+mkdir -p "$SB_MOD/overlays" "$SB/live_ov"
+printf 'apk' > "$SB_MOD/overlays/CoreSurfaceSystemUI.apk"
+printf 'apk' > "$SB/live_ov/CoreSurfaceSystemUI.apk"
+cat > "$SB_BIN/cmd" <<EOF
+#!/bin/sh
+if [ "\${CS_MOCK_RUNCON:-0}" != "1" ]; then
+  printf 'Permission Denial: root Binder denied\n' >&2
+  exit 1
+fi
+if [ "\$1" = "overlay" ] && [ "\$2" = "enable" ]; then
+  : > "$SB/ov_enabled"
+  exit 0
+fi
+if [ "\$1" = "overlay" ] && [ "\$2" = "set-priority" ]; then
+  exit 0
+fi
+if [ "\$1" = "overlay" ] && [ "\$2" = "list" ]; then
+  if [ -f "$SB/ov_enabled" ]; then
+    printf '[x] org.mystivara.coresurface.overlay.systemui\n'
+  else
+    printf '[ ] org.mystivara.coresurface.overlay.systemui\n'
+  fi
+  exit 0
+fi
+exit 0
+EOF
+cat > "$SB_BIN/busybox" <<'EOF'
+#!/bin/sh
+if [ "$1" = "setuidgid" ]; then
+  shift 2
+  exec "$@"
+fi
+exit 1
+EOF
+cat > "$SB_BIN/runcon" <<'EOF'
+#!/bin/sh
+if [ "$1" = "u:r:shell:s0" ]; then
+  shift
+  CS_MOCK_RUNCON=1 exec "$@"
+fi
+exit 1
+EOF
+chmod +x "$SB_BIN/cmd" "$SB_BIN/busybox" "$SB_BIN/runcon"
+(
+  PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_LIVE_OVERLAY_DIR="$SB/live_ov" \
+    sh -c '
+      . "$1/lib/detect.sh"; . "$1/lib/watchdog.sh"; . "$1/lib/rro.sh"; . "$1/lib/verifier.sh"
+      CFG_FEAT_RRO_OVERLAYS=auto; EFF_FEAT_RRO_OVERLAYS=1; EFF_FEAT_BLUR=1; EFF_FEAT_ANIMATIONS=1; CS_EFF_TIER=balanced_pro
+      cs_rro_stage "$1"
+      cs_rro_enable_staged
+      cs_verify_rro_overlays
+      printf "FEAT=%s ACTIVE=%s TOTAL=%s\n" "$CS_V_RRO_FEAT" "$CS_V_RRO_ACTIVE" "$CS_V_RRO_TOTAL"
+    ' sh "$SB_MOD" > "$SB/rro_runcon.out"
+)
+assert_file_contains "$SB/rro_runcon.out" "FEAT=verified_active ACTIVE=1 TOTAL=1" "Android 16 runcon u:r:shell:s0 RRO enable refreshes cache and verifies 1/1 active"
 
 # ---------------------------------------------------------------------------
 printf '\nResults: %s passed, %s failed\n' "$PASS_COUNT" "$FAIL_COUNT"

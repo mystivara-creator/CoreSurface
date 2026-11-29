@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# CoreSurface v1.0.0 - KernelSU-Next / Magisk Interactive Volume-Key Installer
+# CoreSurface - KernelSU-Next / Magisk Interactive Volume-Key Installer
 # IMPORTANT: KernelSU-Next sources customize.sh in its installer shell.
 # NEVER enable `set -e` or `set -u` globally here.
 
@@ -172,9 +172,22 @@ _cs_run_vol_selector() {
 
 _cs_modpath=${MODPATH:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
 _cs_state_dir=${CORESURFACE_STATE_DIR:-/data/adb/coresurface}
+CS_STATE_DIR="$_cs_state_dir"
+export CS_STATE_DIR
 _cs_rom_supported="0"
 
-_cs_ui_print "- Installing CoreSurface v1.4.1 (100% Standalone Flagship Experience)"
+_cs_mod_ver=""
+if [ -r "$_cs_modpath/module.prop" ]; then
+  while IFS='=' read -r _cs_mk _cs_mv || [ -n "$_cs_mk" ]; do
+    if [ "$_cs_mk" = "version" ]; then
+      _cs_mod_ver=$(printf '%s' "$_cs_mv" | tr -d '\r')
+      break
+    fi
+  done < "$_cs_modpath/module.prop"
+fi
+_cs_mod_ver=${_cs_mod_ver:-v1.4.2}
+
+_cs_ui_print "- Installing CoreSurface ${_cs_mod_ver} (100% Standalone Flagship Experience)"
 
 mkdir -p "$_cs_state_dir" 2>/dev/null || true
 
@@ -186,6 +199,8 @@ else
   # Ensure newly added keys exist when upgrading an older config.prop
   if [ -r "$_cs_modpath/defaults/config.prop" ]; then
     while IFS='=' read -r _cs_dk _cs_dv || [ -n "$_cs_dk" ]; do
+      _cs_dk=$(printf '%s' "$_cs_dk" | tr -d '\r')
+      _cs_dv=$(printf '%s' "$_cs_dv" | tr -d '\r')
       case "$_cs_dk" in
         ''|'#'*) continue ;;
         CS_*|FEAT_*)
@@ -259,14 +274,15 @@ fi
 # Remove any staged legacy Engine APK left over from earlier builds
 rm -f "$_cs_state_dir/CoreSurfaceEngine.apk" "$_cs_state_dir/.engine_installed.sig" 2>/dev/null || true
 
-# Reset boot strikes & clear stale Safe-Mode cleanly on fresh install or upgrade
+# Reset boot strikes & clear stale Safe-Mode / pending reboot markers cleanly on fresh install or upgrade
 printf '0\n' > "$_cs_state_dir/boot_strikes" 2>/dev/null || true
 rm -f "$_cs_modpath/disable" 2>/dev/null || true
-if command -v cs_state_set >/dev/null 2>&1; then
+if command -v cs_state_set_batch >/dev/null 2>&1; then
   _cs_prev_wd=$(cs_state_get "WATCHDOG_STATUS" 2>/dev/null || true)
   if [ "$_cs_prev_wd" = "safe_mode_disabled" ]; then
-    cs_state_set "WATCHDOG_STATUS" "pending_reboot" || true
-    cs_state_set "WATCHDOG_REASON" "reinstalled_clean" || true
+    cs_state_set_batch "WATCHDOG_STATUS=pending_reboot" "WATCHDOG_REASON=reinstalled_clean" "PENDING_KEYS=" || true
+  else
+    cs_state_set "PENDING_KEYS" "" || true
   fi
 fi
 

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# CoreSurface v1.0.0 - Early Boot Stage (post-fs-data)
+# CoreSurface - Early Boot Stage (post-fs-data)
 # Pure user-space: non-persistent resetprop -n + fail-closed dynamic XML bind-mount + RRO guard.
 
 MODDIR=${CORESURFACE_MODDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
@@ -30,13 +30,14 @@ if ! cs_detect_rom; then
   cs_clear_system_prop "$MODDIR"
   cs_xml_unmount_if_mounted || true
   cs_rro_clear "$MODDIR" || true
-  cs_state_set "WATCHDOG_STATUS" "unsupported_rom"
-  cs_state_set "WATCHDOG_REASON" "non_hyperos_or_miui_rom"
-  cs_state_set "ROM_FAMILY" "unsupported"
-  cs_state_set "ANDROID_SDK" "$CS_ANDROID_SDK"
-  cs_state_set "XML_STATUS" "skipped"
-  cs_state_set "XML_REASON" "unsupported_rom"
-  cs_state_set "RRO_STATUS" "skipped"
+  cs_state_set_batch \
+    "WATCHDOG_STATUS=unsupported_rom" \
+    "WATCHDOG_REASON=non_hyperos_or_miui_rom" \
+    "ROM_FAMILY=unsupported" \
+    "ANDROID_SDK=$CS_ANDROID_SDK" \
+    "XML_STATUS=skipped" \
+    "XML_REASON=unsupported_rom" \
+    "RRO_STATUS=skipped"
   cs_log "ROM Gate: non-HyperOS/MIUI ROM (SDK=${CS_ANDROID_SDK}). Exiting cleanly with 0 properties applied."
   exit 0
 fi
@@ -49,9 +50,10 @@ if [ "$_cs_pf_rc" -ne 0 ]; then
   cs_clear_system_prop "$MODDIR"
   cs_xml_unmount_if_mounted || true
   cs_rro_clear "$MODDIR" || true
-  cs_state_set "XML_STATUS" "skipped"
-  cs_state_set "XML_REASON" "safe_mode_disabled"
-  cs_state_set "RRO_STATUS" "disabled"
+  cs_state_set_batch \
+    "XML_STATUS=skipped" \
+    "XML_REASON=safe_mode_disabled" \
+    "RRO_STATUS=disabled"
   exit 0
 fi
 
@@ -86,6 +88,7 @@ cs_state_set_batch \
   "RAM_TIER=$CS_RAM_TIER" \
   "DETECTED_TIER=$CS_DETECTED_TIER" \
   "EFF_TIER=$CS_EFF_TIER" \
+  "BOOT_EFF_TIER=$CS_EFF_TIER" \
   "PENDING_KEYS="
 
 cs_log "Detected ${CS_ROM_FAMILY} (${CS_ROM_VERSION}) SDK=${CS_ANDROID_SDK} RAM=${CS_RAM_MB}MB | Tier=${CS_EFF_TIER} (cfg=${CFG_TIER_MODE}, detected=${CS_DETECTED_TIER})."

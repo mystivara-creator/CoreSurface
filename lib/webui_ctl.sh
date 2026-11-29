@@ -106,14 +106,26 @@ cs_write_config_key() {
   mv -f "$_cs_tmp" "$CS_CONFIG_FILE"
 }
 
+cs_module_version() {
+  _cs_mv=""
+  if [ -r "$MODDIR/module.prop" ]; then
+    while IFS='=' read -r _cs_mk _cs_mval || [ -n "$_cs_mk" ]; do
+      if [ "$_cs_mk" = "version" ]; then
+        _cs_mv=$(printf '%s' "$_cs_mval" | tr -d '\r')
+        break
+      fi
+    done < "$MODDIR/module.prop"
+  fi
+  printf '%s' "${_cs_mv:-v1.4.2}"
+}
+
 cs_clear_legacy_overrides() {
   [ -r "$CS_CONFIG_FILE" ] || return 0
   _cs_tmp="$CS_CONFIG_FILE.tmp.$$"
   awk -F '=' '
     $1 != "FEAT_BLUR" && $1 != "FEAT_ANIMATIONS" && $1 != "FEAT_XML_PATCHER" &&
     $1 != "FEAT_RRO_OVERLAYS" && $1 != "FEAT_VIDEO_DEPTH" && $1 != "FEAT_MULTITASK" &&
-    $1 != "FEAT_DISPLAY_HZ" && $1 != "FEAT_COLOR_EXPERT" &&
-    $1 != "FEAT_FLAGSHIP_AUDIO" && $1 != "FEAT_FLAGSHIP_SUITE" { print $0 }
+    $1 != "FEAT_DISPLAY_HZ" { print $0 }
   ' "$CS_CONFIG_FILE" > "$_cs_tmp"
   mv -f "$_cs_tmp" "$CS_CONFIG_FILE"
 }
@@ -202,7 +214,7 @@ cs_cmd_status() {
     done < "$CS_OS_BUGS_FILE"
   fi
 
-  printf 'module_version=%s\n' "v1.4.1"
+  printf 'module_version=%s\n' "$(cs_module_version)"
   printf 'watchdog_status=%s\n' "${_cs_wd_status:-unknown}"
   printf 'watchdog_reason=%s\n' "${_cs_wd_reason:-none}"
   printf 'boot_strikes=%s\n' "${_cs_strikes:-0}"
@@ -308,7 +320,10 @@ cs_cmd_tier() {
   cs_camera_load_caps
   cs_reassert_computility_props || true
   cs_settings_sync_all || true
-  cs_verifier_run || true
+  _cs_boot_tier=$(cs_state_get "BOOT_EFF_TIER")
+  if [ ! -s "$CS_VERIFY_FILE" ] || [ -z "$_cs_boot_tier" ] || [ "$_cs_boot_tier" = "$CS_EFF_TIER" ]; then
+    cs_verifier_run || true
+  fi
   cs_add_pending_key "CS_TIER_MODE"
   cs_log "WebUI set CS_TIER_MODE=${_cs_tm} (eff=${CS_EFF_TIER}; Computility live-synced, reboot for early-boot props/XML/RRO)."
   printf 'Tier mode "%s" saved (reboot once for early-boot props/XML/RRO).\n' "$_cs_tm"
@@ -342,9 +357,11 @@ cs_cmd_set() {
   cs_write_config_key "$_cs_set_k" "$_cs_set_v"
 
   cs_sync_rro_for_next_boot || true
-  if [ "$_cs_set_k" = "FEAT_AOD_UNLOCK" ]; then
-    cs_settings_sync_all || true
-  fi
+  case "$_cs_set_k" in
+    FEAT_AOD_UNLOCK|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_MULTITASK|FEAT_DISPLAY_HZ)
+      cs_settings_sync_all || true
+      ;;
+  esac
   cs_add_pending_key "$_cs_set_k"
   cs_log "WebUI updated ${_cs_set_k}=${_cs_set_v} (reboot required for early-boot props/XML/RRO)."
   printf 'Saved %s=%s. Reboot once to apply RRO/XML/props.\n' "$_cs_set_k" "$_cs_set_v"
@@ -427,7 +444,7 @@ cs_cmd_diag_report() {
   _dr_rro_note=""
   [ -n "$_dr_rro_inact" ] && _dr_rro_note=" inactive=[${_dr_rro_inact}]"
 
-  printf '=== CoreSurface v1.4.1 Standalone Diagnostic Report ===\n'
+  printf '=== CoreSurface %s Standalone Diagnostic Report ===\n' "$(cs_module_version)"
   printf 'ROM: %s (%s) | HyperOS Major: %s | Android SDK: %s\n' \
     "$CS_ROM_FAMILY" "${CS_ROM_VERSION:-Unknown}" "$CS_HYPEROS_MAJOR" "$CS_ANDROID_SDK"
   printf 'RAM: %s MB (%s) | Tier: %s (cfg=%s, detected=%s) | CoreFlow Guard: %s\n' \

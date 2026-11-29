@@ -225,6 +225,41 @@ cs_xml_build_patch_spec() {
 
 CS_HW_FPS_FILE="$CS_STATE_DIR/hw_fps.list"
 
+_cs_xml_timeout_run() {
+  _cs_xtr_sec=$1
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    if timeout 1 true >/dev/null 2>&1; then
+      timeout "$_cs_xtr_sec" "$@"
+    else
+      timeout -t "$_cs_xtr_sec" "$@"
+    fi
+  else
+    "$@"
+  fi
+}
+
+_cs_xml_find_busybox() {
+  for _cs_dbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+    if [ -x "$_cs_dbb" ]; then
+      printf '%s' "$_cs_dbb"
+      return 0
+    fi
+  done
+  if command -v busybox >/dev/null 2>&1; then
+    command -v busybox
+    return 0
+  fi
+  return 1
+}
+
+_cs_xml_has_fps() {
+  case "$1" in
+    *fps=*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Probe real hardware-supported display refresh rates via `dumpsys display`
 # (called during customize.sh while Android is live, and during service.sh post-boot).
 cs_probe_hw_fps() {
@@ -233,28 +268,30 @@ cs_probe_hw_fps() {
   if [ -n "${CORESURFACE_DUMPSYS_DISPLAY:-}" ] && [ -r "${CORESURFACE_DUMPSYS_DISPLAY}" ]; then
     _cs_ds_out=$(cat "$CORESURFACE_DUMPSYS_DISPLAY" 2>/dev/null || true)
   elif command -v dumpsys >/dev/null 2>&1; then
-    _cs_ds_out=$(dumpsys display 2>/dev/null || true)
-    if [ -z "$_cs_ds_out" ] && command -v su >/dev/null 2>&1; then
-      _cs_ds_out=$(su 2000 -c "dumpsys display" 2>/dev/null || true)
+    _cs_ds_out=$(_cs_xml_timeout_run 6 dumpsys display </dev/null 2>&1 || true)
+    _cs_dbb=$(_cs_xml_find_busybox || true)
+    if ! _cs_xml_has_fps "$_cs_ds_out" && [ -n "$_cs_dbb" ] && command -v runcon >/dev/null 2>&1; then
+      _cs_ds_out=$(_cs_xml_timeout_run 6 runcon u:r:shell:s0 "$_cs_dbb" setuidgid 2000 dumpsys display </dev/null 2>&1 || true)
     fi
-    if [ -z "$_cs_ds_out" ]; then
-      for _cs_dbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
-        if [ -x "$_cs_dbb" ]; then
-          _cs_ds_out=$("$_cs_dbb" setuidgid 2000 dumpsys display 2>/dev/null || true)
-          break
-        fi
-      done
+    if ! _cs_xml_has_fps "$_cs_ds_out" && command -v su >/dev/null 2>&1; then
+      _cs_ds_out=$(_cs_xml_timeout_run 6 su 2000 -c "dumpsys display" </dev/null 2>&1 || true)
+    fi
+    if ! _cs_xml_has_fps "$_cs_ds_out" && command -v su >/dev/null 2>&1; then
+      _cs_ds_out=$(_cs_xml_timeout_run 6 su --context u:r:shell:s0 2000 -c "dumpsys display" </dev/null 2>&1 || true)
+    fi
+    if ! _cs_xml_has_fps "$_cs_ds_out" && [ -n "$_cs_dbb" ]; then
+      _cs_ds_out=$(_cs_xml_timeout_run 6 "$_cs_dbb" setuidgid 2000 dumpsys display </dev/null 2>&1 || true)
     fi
   fi
 
-  [ -n "$_cs_ds_out" ] || return 0
+  _cs_xml_has_fps "$_cs_ds_out" || return 0
   _cs_fps_vals=$(printf '%s\n' "$_cs_ds_out" | awk '
     {
       s = $0
       while (match(s, /fps=[0-9]+(\.[0-9]+)?/)) {
-        m = substr(s, RSTART + 4, RLENGTH - 4)
-        sub(/\..*/, "", m)
-        if (m + 0 >= 24 && m + 0 <= 240) seen[m + 0] = 1
+        m = substr(s, RSTART + 4, RLENGTH - 4) + 0
+        r = int(m + 0.5)
+        if (r >= 24 && r <= 240) seen[r] = 1
         s = substr(s, RSTART + RLENGTH)
       }
     }
@@ -290,6 +327,7 @@ cs_hw_supports_90hz() {
 # - Capability <bool>: only upgrades false -> true; never downgrades true -> false.
 # - Whitelisted restriction-removal <bool> (is_only_support_keycode_goto): flips true -> false.
 # - <integer>: only upgrades when desired > existing; never lowers an existing higher value.
+# - Commented-out XML blocks (`<!-- ... -->`) are passed through untouched.
 # - Missing whitelisted tags are appended cleanly before </features>.
 cs_xml_patch_file() {
   _cs_src=$1
@@ -324,6 +362,15 @@ cs_xml_patch_file() {
     function is_restriction_bool(name) {
       return (name == "is_only_support_keycode_goto")
     }
+    function extract_item_num(s,    tmp) {
+      if (s ~ /<item>[ \t]*[0-9]+[ \t]*<\/item>/) {
+        tmp = s
+        sub(/^.*<item>[ \t]*/, "", tmp)
+        sub(/[ \t]*<\/item>.*$/, "", tmp)
+        return tmp + 0
+      }
+      return -1
+    }
     NR == FNR {
       if (NF == 3 && !is_protected($2)) {
         n++
@@ -335,28 +382,72 @@ cs_xml_patch_file() {
     }
     {
       line = $0
+
+      # Pass XML comments through untouched (single-line & multi-line)
+      if (in_comment) {
+        print line
+        if (index(line, "-->") > 0) {
+          in_comment = 0
+        }
+        next
+      }
+      if (line ~ /^[ \t]*<!--/) {
+        print line
+        if (index(line, "-->") == 0) {
+          in_comment = 1
+        }
+        next
+      }
+
       if (add_90hz == 1) {
         if (line ~ /<integer-array[ \t]+name="fpsList"/) {
           in_fps_list = 1
           has_90 = 0
+          fps_n = 0
+          fps_first = -1
+          fps_last = -1
           fps_indent = "        "
           print line
           next
         }
         if (in_fps_list) {
-          if (line ~ /<item>[ \t]*90[ \t]*<\/item>/) {
+          if (line ~ /<\/integer-array>/) {
+            if (has_90) {
+              for (fi = 1; fi <= fps_n; fi++) print fps_buf[fi]
+            } else {
+              desc = (fps_first >= 0 && fps_last >= 0 && fps_first > fps_last) ? 1 : 0
+              inserted = 0
+              for (fi = 1; fi <= fps_n; fi++) {
+                fv = extract_item_num(fps_buf[fi])
+                if (!inserted && fv >= 0) {
+                  if ((desc == 1 && fv < 90) || (desc == 0 && fv > 90)) {
+                    printf "%s<item>90</item>\n", fps_indent
+                    inserted = 1
+                  }
+                }
+                print fps_buf[fi]
+              }
+              if (!inserted) {
+                printf "%s<item>90</item>\n", fps_indent
+              }
+            }
+            in_fps_list = 0
+            print line
+            next
+          }
+          fps_n++
+          fps_buf[fps_n] = line
+          fv = extract_item_num(line)
+          if (fv == 90) {
             has_90 = 1
+          }
+          if (fv >= 0) {
+            if (fps_first < 0) fps_first = fv
+            fps_last = fv
           }
           if (line ~ /<item>/ && match(line, /^[ \t]*/)) {
             fps_indent = substr(line, 1, RLENGTH)
           }
-          if (line ~ /<\/integer-array>/) {
-            if (!has_90) {
-              printf "%s<item>90</item>\n", fps_indent
-            }
-            in_fps_list = 0
-          }
-          print line
           next
         }
       }

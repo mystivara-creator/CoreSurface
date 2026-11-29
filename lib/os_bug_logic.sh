@@ -4,10 +4,17 @@
 # (zero hardcoded device codenames) and reports honest mitigations to os_bugs.state.
 
 CS_OS_BUGS_FILE="$CS_STATE_DIR/os_bugs.state"
+CS_OS_BUGS_EARLY_FILE="$CS_STATE_DIR/os_bugs_early.state"
 
 cs_bug_append_csv() {
   _cs_ba_cur=$1
   _cs_ba_item=$2
+  case ",$_cs_ba_cur," in
+    *",$_cs_ba_item,"*)
+      printf '%s' "$_cs_ba_cur"
+      return 0
+      ;;
+  esac
   if [ -z "$_cs_ba_cur" ]; then
     printf '%s' "$_cs_ba_item"
   else
@@ -27,6 +34,7 @@ cs_os_bug_scan() {
   CS_OS_BUGS_DETECTED=0
   CS_OS_BUGS_MITIGATED=0
   CS_OS_BUGS_CSV=""
+  _cs_early_only_csv=""
   _cs_mounts=${CORESURFACE_PROC_MOUNTS:-/proc/mounts}
   _cs_live_ov_dir=${CORESURFACE_LIVE_OVERLAY_DIR:-/product/overlay}
 
@@ -57,6 +65,7 @@ cs_os_bug_scan() {
       CS_OS_BUGS_DETECTED=$((CS_OS_BUGS_DETECTED + 1))
       CS_OS_BUGS_MITIGATED=$((CS_OS_BUGS_MITIGATED + 1))
       CS_OS_BUGS_CSV=$(cs_bug_append_csv "$CS_OS_BUGS_CSV" "SOFT_REBOOT_STALE_XML")
+      _cs_early_only_csv=$(cs_bug_append_csv "$_cs_early_only_csv" "SOFT_REBOOT_STALE_XML")
     fi
   fi
 
@@ -81,16 +90,46 @@ cs_os_bug_scan() {
   fi
 
   # 7. Leaked legacy persist.* props (e.g. HOS 2 release=3) from third-party/preview modules on HyperOS 3+
+  # Note: stock factory value 0 means disabled and is NOT a leaked prop; only 1 <= val < min_avr is leaked.
   if [ "${CS_HYPEROS_MAJOR:-0}" -ge 3 ]; then
     _cs_leak_avr=$(cs_getprop "persist.sys.advanced_visual_release")
     _cs_min_avr=4
     if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
       _cs_min_avr=5
     fi
-    if [ -n "$_cs_leak_avr" ] && cs_is_uint "$_cs_leak_avr" && [ "$_cs_leak_avr" -lt "$_cs_min_avr" ]; then
+    if [ -n "$_cs_leak_avr" ] && cs_is_uint "$_cs_leak_avr" && [ "$_cs_leak_avr" -ge 1 ] && [ "$_cs_leak_avr" -lt "$_cs_min_avr" ]; then
       CS_OS_BUGS_DETECTED=$((CS_OS_BUGS_DETECTED + 1))
       CS_OS_BUGS_MITIGATED=$((CS_OS_BUGS_MITIGATED + 1))
       CS_OS_BUGS_CSV=$(cs_bug_append_csv "$CS_OS_BUGS_CSV" "LEAKED_PERSIST_PROPS")
+      if [ "$_cs_stage" = "early" ]; then
+        _cs_early_only_csv=$(cs_bug_append_csv "$_cs_early_only_csv" "LEAKED_PERSIST_PROPS")
+      fi
+    fi
+  fi
+
+  # Persist early-boot mitigations for this boot session so late scan does not erase them
+  if [ "$_cs_stage" = "early" ]; then
+    _cs_etmp="$CS_OS_BUGS_EARLY_FILE.tmp.$$"
+    printf 'EARLY_MITIGATED_CSV=%s\n' "$_cs_early_only_csv" > "$_cs_etmp"
+    mv -f "$_cs_etmp" "$CS_OS_BUGS_EARLY_FILE"
+  elif [ "$_cs_stage" = "late" ] && [ -r "$CS_OS_BUGS_EARLY_FILE" ]; then
+    _cs_saved_early=$(awk -F '=' '$1 == "EARLY_MITIGATED_CSV" { sub(/^[^=]*=/, ""); print; exit }' "$CS_OS_BUGS_EARLY_FILE" 2>/dev/null | tr -d '\r')
+    if [ -n "$_cs_saved_early" ]; then
+      _cs_old_ifs=$IFS
+      IFS=','
+      for _cs_eb in $_cs_saved_early; do
+        IFS=$_cs_old_ifs
+        [ -n "$_cs_eb" ] || continue
+        case ",$CS_OS_BUGS_CSV," in
+          *",$_cs_eb,"*) ;;
+          *)
+            CS_OS_BUGS_DETECTED=$((CS_OS_BUGS_DETECTED + 1))
+            CS_OS_BUGS_MITIGATED=$((CS_OS_BUGS_MITIGATED + 1))
+            CS_OS_BUGS_CSV=$(cs_bug_append_csv "$CS_OS_BUGS_CSV" "$_cs_eb")
+            ;;
+        esac
+      done
+      IFS=$_cs_old_ifs
     fi
   fi
 
