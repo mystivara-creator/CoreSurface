@@ -25,6 +25,8 @@ MODDIR=${CORESURFACE_MODDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
 . "$MODDIR/lib/os_bug_logic.sh"
 # shellcheck source=lib/camera_probe.sh
 . "$MODDIR/lib/camera_probe.sh"
+# shellcheck source=lib/ad_guard.sh
+. "$MODDIR/lib/ad_guard.sh"
 
 CS_CONFIG_FILE="$CS_STATE_DIR/config.prop"
 
@@ -88,7 +90,7 @@ case "$_cs_cur_status" in
     exit 0
     ;;
   safe_mode_disabled)
-    # Wait for boot completion before rolling back any prior settings overrides
+    # Wait for boot completion before rolling back any prior settings & ad-guard overrides
     _cs_sb_t=0
     _cs_sb_max=${CORESURFACE_BOOT_TIMEOUT:-120}
     _cs_sb_poll=${CORESURFACE_POLL_INTERVAL:-2}
@@ -98,6 +100,7 @@ case "$_cs_cur_status" in
       _cs_sb_t=$((_cs_sb_t + _cs_sb_poll))
     done
     cs_settings_rollback_all || true
+    cs_ad_guard_rollback_all || true
     exit 0
     ;;
 esac
@@ -118,6 +121,7 @@ if cs_watchdog_monitor_systemui; then
   cs_reassert_computility_props || true
   cs_rro_enable_staged || true
   cs_settings_sync_all || true
+  cs_ad_guard_sync_pkgs 0 || true
   cs_os_bug_scan "late" "$MODDIR" || true
   cs_verifier_run || true
 fi

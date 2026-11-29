@@ -18,6 +18,8 @@ MODDIR=${CORESURFACE_MODDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
 . "$MODDIR/lib/os_bug_logic.sh"
 # shellcheck source=lib/camera_probe.sh
 . "$MODDIR/lib/camera_probe.sh"
+# shellcheck source=lib/ad_guard.sh
+. "$MODDIR/lib/ad_guard.sh"
 
 CS_CONFIG_FILE="$CS_STATE_DIR/config.prop"
 
@@ -29,6 +31,7 @@ if ! cs_detect_rom; then
   : > "$CS_PROPS_AUDIT_FILE"
   cs_clear_system_prop "$MODDIR"
   cs_xml_unmount_if_mounted || true
+  cs_ad_hosts_unmount || true
   cs_rro_clear "$MODDIR" || true
   cs_state_set_batch \
     "WATCHDOG_STATUS=unsupported_rom" \
@@ -46,9 +49,10 @@ fi
 cs_watchdog_preflight "$MODDIR"
 _cs_pf_rc=$?
 if [ "$_cs_pf_rc" -ne 0 ]; then
-  # Strike >= 2 triggered Safe-Mode disable: 0 resetprop calls, unmount XML, clear props & RRO fail-closed
+  # Strike >= 2 triggered Safe-Mode disable: 0 resetprop calls, unmount XML/hosts, clear props & RRO fail-closed
   cs_clear_system_prop "$MODDIR"
   cs_xml_unmount_if_mounted || true
+  cs_ad_hosts_unmount || true
   cs_rro_clear "$MODDIR" || true
   cs_state_set_batch \
     "XML_STATUS=skipped" \
@@ -104,5 +108,8 @@ cs_xml_apply || true
 
 # Layer 4c: Keep clean-room RRO overlay staging synchronized with active config
 cs_rro_stage "$MODDIR" || true
+
+# Layer 4d: Conflict-aware Xiaomi Ad Hosts bind-mount (skips automatically if AdAway/bindhosts active)
+cs_ad_hosts_apply || true
 
 exit 0

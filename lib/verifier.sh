@@ -473,13 +473,41 @@ cs_verifier_run() {
     _cs_v_leica="companion_missing"
   fi
 
+  # Honest HyperOS System Ad-Guard verification (MSA/Analytics pkgs + Xiaomi Ad Hosts mount)
+  _cs_v_ad="skipped"
+  _cs_ad_hosts_st=$(cs_state_get "AD_HOSTS_STATUS")
+  _cs_ad_pkgs_st=$(cs_state_get "AD_PKGS_STATUS")
+  _cs_ad_pkgs_n=$(cs_state_get "AD_PKGS_DISABLED")
+  _cs_ad_pkgs_n=${_cs_ad_pkgs_n:-0}
+  _cs_ad_mounts=${CORESURFACE_PROC_MOUNTS:-/proc/mounts}
+  _cs_ad_htarget=${CORESURFACE_HOSTS_TARGET:-/system/etc/hosts}
+  _cs_ad_hosts_live="$_cs_ad_hosts_st"
+  if [ "$_cs_ad_hosts_st" = "mounted" ]; then
+    if [ -r "$_cs_ad_mounts" ] && awk -v target="$_cs_ad_htarget" '$2 == target { found=1; exit } END { exit(found ? 0 : 1) }' "$_cs_ad_mounts" 2>/dev/null; then
+      _cs_ad_hosts_live="mounted"
+    else
+      _cs_ad_hosts_live="not_mounted"
+    fi
+  fi
+  if [ "${CFG_FEAT_AD_GUARD:-auto}" = "0" ]; then
+    _cs_v_ad="disabled"
+  elif [ "${EFF_FEAT_AD_GUARD:-0}" = "1" ]; then
+    if [ "$_cs_ad_hosts_live" = "mounted" ] || [ "$_cs_ad_pkgs_st" = "active" ]; then
+      _cs_v_ad="verified_active"
+    elif [ "$_cs_ad_hosts_live" = "external_active" ] && [ "$_cs_ad_pkgs_st" = "none_installed" ]; then
+      _cs_v_ad="verified_active"
+    else
+      _cs_v_ad="skipped"
+    fi
+  fi
+
   rm -f "${CS_V_SNAP_FILE:-}" 2>/dev/null || true
 
   for _cs_s in \
     "$_cs_v_blur" "$_cs_v_anim" "$CS_V_XML_FEAT" "$CS_V_RRO_FEAT" \
     "$CS_V_VIDEO_DEPTH" "$_cs_v_multi" "$_cs_v_hz" \
     "$_cs_v_color" "$_cs_v_aod" "$_cs_v_audio" "$_cs_v_suite" \
-    "$_cs_v_cam_pro"
+    "$_cs_v_cam_pro" "$_cs_v_ad"
   do
     cs_score_tally "$_cs_s"
   done
@@ -503,6 +531,9 @@ cs_verifier_run() {
   cs_verify_set "VERIFY_FEAT_FLAGSHIP_SUITE" "$_cs_v_suite"
   cs_verify_set "VERIFY_FEAT_CAMERA_PRO" "$_cs_v_cam_pro"
   cs_verify_set "VERIFY_FEAT_LEICA_BRIDGE" "$_cs_v_leica"
+  cs_verify_set "VERIFY_FEAT_AD_GUARD" "$_cs_v_ad"
+  cs_verify_set "VERIFY_AD_PKGS_DISABLED" "$_cs_ad_pkgs_n"
+  cs_verify_set "VERIFY_AD_HOSTS_STATUS" "${_cs_ad_hosts_live:-skipped}"
 
   cs_verify_set "VERIFY_XML_MOUNT" "$CS_V_XML_MOUNT"
   cs_verify_set "VERIFY_RRO_ACTIVE" "$CS_V_RRO_ACTIVE"
@@ -523,6 +554,6 @@ cs_verifier_run() {
   fi
   _cs_rro_note=""
   [ -n "$CS_V_RRO_INACTIVE" ] && _cs_rro_note=" inactive=[${CS_V_RRO_INACTIVE}]"
-  cs_log "Verifier: score=${_cs_compat_pct}% (${CS_V_FEAT_VERIFIED}/${CS_V_FEAT_EVALUATED}), tier=${CS_EFF_TIER:-low}, props=${CS_V_PROPS_MATCHED}/${CS_V_PROPS_TOTAL}${_cs_ov_note}, xml=${CS_V_XML_MOUNT}, rro=${CS_V_RRO_ACTIVE}/${CS_V_RRO_TOTAL}${_cs_rro_note}."
+  cs_log "Verifier: score=${_cs_compat_pct}% (${CS_V_FEAT_VERIFIED}/${CS_V_FEAT_EVALUATED}), tier=${CS_EFF_TIER:-low}, props=${CS_V_PROPS_MATCHED}/${CS_V_PROPS_TOTAL}${_cs_ov_note}, xml=${CS_V_XML_MOUNT}, rro=${CS_V_RRO_ACTIVE}/${CS_V_RRO_TOTAL}${_cs_rro_note}, ad=${_cs_v_ad}(pkgs=${_cs_ad_pkgs_n},hosts=${_cs_ad_hosts_live:-skipped})."
   return 0
 }

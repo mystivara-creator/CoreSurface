@@ -31,6 +31,12 @@ if [ -r "$MODDIR/lib/settings_tx.sh" ]; then
   cs_settings_rollback_all || true
 fi
 
+if [ -r "$MODDIR/lib/ad_guard.sh" ]; then
+  # shellcheck source=lib/ad_guard.sh
+  . "$MODDIR/lib/ad_guard.sh"
+  cs_ad_guard_rollback_all || true
+fi
+
 if [ -d "$CS_STATE_DIR" ]; then
   rm -rf "$CS_STATE_DIR"
 fi

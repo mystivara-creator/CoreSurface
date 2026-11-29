@@ -748,7 +748,7 @@ assert_file_contains "$SB_SETTINGS_DB" "global|disable_window_blurs=0" "hot-sync
 _diag=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" diag-report)
 printf '%s\n' "$_diag" > "$SB/diag.txt"
-assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.4.2 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.4.2 header"
+assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.5.0 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.5.0 header"
 assert_file_contains "$SB/diag.txt" "Custom Color Expert:" "diag-report includes Custom Color Expert status"
 assert_file_contains "$SB/diag.txt" "AOD Unlock:" "diag-report includes AOD Unlock status"
 
@@ -1045,8 +1045,8 @@ run_service
 _act_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
   CORESURFACE_MEMINFO="$SB_MEMINFO" sh "$SB_MOD/action.sh")
 printf '%s\n' "$_act_out" > "$SB/action.out"
-assert_file_contains "$SB/action.out" "CoreSurface v1.4.2 - Live Sync & Diagnostics" "action.sh prints live sync banner"
-assert_file_contains "$SB/action.out" "=== CoreSurface v1.4.2 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
+assert_file_contains "$SB/action.out" "CoreSurface v1.5.0 - Live Sync & Diagnostics" "action.sh prints live sync banner"
+assert_file_contains "$SB/action.out" "=== CoreSurface v1.5.0 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
 
 # Test uninstall.sh cleanly removes state directory
 PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
@@ -1308,16 +1308,16 @@ assert_file_contains "$SB_PROPS_LOG" "ro.launcher.blur.appLaunch=1" "Native flag
 assert_file_contains "$SB_PROPS_LOG" "persist.sys.multi_task.mask_blur_enable=true" "Native flagship GPU retains Recents mask blur"
 
 # ---------------------------------------------------------------------------
-printf '=== Test 23: v1.4.2 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
+printf '=== Test 23: v1.5.0 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
 setup_sandbox "t23_v140_english_and_binder_cb"
 write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
 write_mock_meminfo "7500000"
 write_sample_xml "$SB_XML_DIR1/kunzite.xml"
 
-assert_file_contains "$REPO_ROOT/module.prop" "version=v1.4.2" "module.prop is at v1.4.2"
-assert_file_contains "$REPO_ROOT/module.prop" "versionCode=142" "module.prop is at versionCode=142"
+assert_file_contains "$REPO_ROOT/module.prop" "version=v1.5.0" "module.prop is at v1.5.0"
+assert_file_contains "$REPO_ROOT/module.prop" "versionCode=150" "module.prop is at versionCode=150"
 assert_file_contains "$REPO_ROOT/webroot/index.html" '<html lang="en">' "WebUI declares English locale (lang=en)"
-assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.4.2' "WebUI displays v1.4.2 badge"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.5.0' "WebUI displays v1.5.0 badge"
 assert_file_contains "$REPO_ROOT/customize.sh" 'SELECT CORESURFACE TIER MODE' "Volume-key installer prompts are in English"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'window_animation_scale' "CoreSurface never touches Developer Options window_animation_scale"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'transition_animation_scale' "CoreSurface never touches Developer Options transition_animation_scale"
@@ -1495,7 +1495,7 @@ _t26_diag_out="$SB/exports/coresurface-diag.txt"
 _t26_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" export-diag "$_t26_diag_out")
 assert_eq "$_t26_out" "Diagnostic exported to $_t26_diag_out" "webui_ctl export-diag reports exported file path"
-assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.4.2 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.4.2 report header"
+assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.5.0 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.5.0 report header"
 assert_file_contains "$_t26_diag_out" "Camera Engine:" "Exported diagnostic file includes Camera Engine telemetry"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Camera Pro Engine" "WebUI displays Camera Pro Engine toggle card"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Leica Camera Bridge" "WebUI displays Leica Camera Bridge card"
@@ -2055,6 +2055,107 @@ chmod +x "$SB_BIN/cmd" "$SB_BIN/busybox" "$SB_BIN/runcon"
     ' sh "$SB_MOD" > "$SB/rro_runcon.out"
 )
 assert_file_contains "$SB/rro_runcon.out" "FEAT=verified_active ACTIVE=1 TOTAL=1" "Android 16 runcon u:r:shell:s0 RRO enable refreshes cache and verifies 1/1 active"
+
+# ---------------------------------------------------------------------------
+printf '=== Test 32: HyperOS System Ad-Guard (MSA/Analytics Reversible Disable + Conflict-Aware Xiaomi Ad Hosts) ===\n'
+setup_sandbox "t32_ad_guard"
+write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo "7500000"
+write_sample_xml "$SB_XML_DIR1/kunzite.xml"
+printf '127.0.0.1 localhost\n::1 ip6-localhost\n' > "$SB/stock_hosts"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4242\n'
+exit 0
+EOF
+cat > "$SB_BIN/pm" <<EOF
+#!/bin/sh
+if [ "\${CS_MOCK_RUNCON:-0}" != "1" ]; then
+  printf 'Permission Denial: root Binder rejected\n' >&2
+  exit 1
+fi
+if [ "\$1" = "path" ]; then
+  case "\$2" in
+    com.miui.msa.global|com.miui.analytics)
+      printf 'package:/system/app/%s/base.apk\n' "\$2"
+      exit 0
+      ;;
+    *)
+      exit 1
+      ;;
+  esac
+fi
+if [ "\$1" = "disable-user" ]; then
+  printf 'DISABLE:%s\n' "\$4" >> "$SB/pm.log"
+  printf 'Package %s new state: disabled-user\n' "\$4"
+  exit 0
+fi
+if [ "\$1" = "enable" ]; then
+  printf 'ENABLE:%s\n' "\$4" >> "$SB/pm.log"
+  printf 'Package %s new state: enabled\n' "\$4"
+  exit 0
+fi
+exit 0
+EOF
+cat > "$SB_BIN/busybox" <<'EOF'
+#!/bin/sh
+if [ "$1" = "setuidgid" ]; then
+  shift 2
+  exec "$@"
+fi
+exit 1
+EOF
+cat > "$SB_BIN/runcon" <<'EOF'
+#!/bin/sh
+if [ "$1" = "u:r:shell:s0" ]; then
+  shift
+  CS_MOCK_RUNCON=1 exec "$@"
+fi
+exit 1
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/pm" "$SB_BIN/busybox" "$SB_BIN/runcon"
+
+# 32a: Default auto enables Ad-Guard -> bind-mounts Xiaomi Ad Hosts & disables MSA + Analytics via Android 16 runcon
+CORESURFACE_HOSTS_TARGET="$SB/stock_hosts" CORESURFACE_MODULES_DIR="$SB/empty_mods" run_post_fs_data
+assert_file_contains "$SB_STATE/state.prop" "AD_HOSTS_STATUS=mounted" "Ad-Guard bind-mounts Xiaomi Ad Hosts by default"
+assert_file_contains "$SB_STATE/work/hosts" "127.0.0.1 localhost" "Ad-Guard Hosts preserves stock localhost entry"
+assert_file_contains "$SB_STATE/work/hosts" "0.0.0.0 api.ad.xiaomi.com" "Ad-Guard Hosts blocks Xiaomi ad endpoint"
+assert_file_not_contains "$SB_STATE/work/hosts" "update.miui.com" "Ad-Guard Hosts NEVER blocks HyperOS OTA update domain"
+assert_file_not_contains "$SB_STATE/work/hosts" "account.xiaomi.com" "Ad-Guard Hosts NEVER blocks Xiaomi Account domain"
+
+CORESURFACE_HOSTS_TARGET="$SB/stock_hosts" CORESURFACE_MODULES_DIR="$SB/empty_mods" run_service
+assert_file_contains "$SB/pm.log" "DISABLE:com.miui.msa.global" "Ad-Guard disables com.miui.msa.global via Android 16 runcon transport"
+assert_file_contains "$SB/pm.log" "DISABLE:com.miui.analytics" "Ad-Guard disables com.miui.analytics via Android 16 runcon transport"
+assert_file_not_contains "$SB/pm.log" "com.miui.securitycenter" "Ad-Guard NEVER touches Security Center"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_AD_GUARD=verified_active" "Verifier marks System Ad-Guard as verified_active"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_AD_PKGS_DISABLED=2" "Verifier reports 2 disabled ad packages"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_AD_HOSTS_STATUS=mounted" "Verifier confirms Ad-Guard hosts mount is live"
+
+# 32b: Live toggle OFF via webui_ctl immediately restores disabled packages & unmounts hosts without reboot
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_HOSTS_TARGET="$SB/stock_hosts" CORESURFACE_PROC_MOUNTS="$SB_PROC_MOUNTS" \
+  CORESURFACE_MODULES_DIR="$SB/empty_mods" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_AD_GUARD 0 >/dev/null
+assert_file_contains "$SB/pm.log" "ENABLE:com.miui.msa.global" "Toggling FEAT_AD_GUARD=0 immediately restores com.miui.msa.global"
+assert_file_contains "$SB/pm.log" "ENABLE:com.miui.analytics" "Toggling FEAT_AD_GUARD=0 immediately restores com.miui.analytics"
+assert_file_contains "$SB_STATE/state.prop" "AD_HOSTS_STATUS=disabled" "Toggling FEAT_AD_GUARD=0 disables & unmounts Ad-Guard hosts"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_AD_GUARD=disabled" "Verifier updates FEAT_AD_GUARD to disabled immediately"
+
+# 32c: External hosts manager (AdAway / bindhosts) detected -> Ad-Guard skips hosts cleanly while still disabling MSA/Analytics
+mkdir -p "$SB/ext_mods/bindhosts/system/etc"
+printf '127.0.0.1 localhost\n' > "$SB/ext_mods/bindhosts/system/etc/hosts"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_HOSTS_TARGET="$SB/stock_hosts" CORESURFACE_PROC_MOUNTS="$SB_PROC_MOUNTS" \
+  CORESURFACE_MODULES_DIR="$SB/ext_mods" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_AD_GUARD 1 >/dev/null
+assert_file_contains "$SB_STATE/state.prop" "AD_HOSTS_STATUS=external_active" "Ad-Guard auto-skips hosts bind-mount when bindhosts/AdAway is active"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_AD_GUARD=verified_active" "Ad-Guard remains verified_active via MSA/Analytics guard alongside external hosts"
+
+# 32d: WebUI & Packager include System Ad-Guard
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'data-key="FEAT_AD_GUARD"' "WebUI exposes HyperOS System Ad-Guard toggle card"
+# shellcheck disable=SC2016
+assert_file_contains "$REPO_ROOT/scripts/package.sh" '"$STAGE_DIR/lib/ad_guard.sh"' "package.sh marks lib/ad_guard.sh executable"
+assert_file_contains "$REPO_ROOT/scripts/package.sh" '"lib/ad_guard.sh"' "package.sh verifies lib/ad_guard.sh inside release ZIP"
 
 # ---------------------------------------------------------------------------
 printf '\nResults: %s passed, %s failed\n' "$PASS_COUNT" "$FAIL_COUNT"

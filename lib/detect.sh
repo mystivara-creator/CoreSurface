@@ -315,12 +315,13 @@ cs_load_config() {
   CFG_FEAT_FLAGSHIP_SUITE="auto"
   CFG_FEAT_CAMERA_PRO="auto"
   CFG_FEAT_LEICA_BRIDGE="auto"
+  CFG_FEAT_AD_GUARD="auto"
 
   export CFG_TIER_MODE CFG_FEAT_AOD_UNLOCK \
     CFG_FEAT_BLUR CFG_FEAT_ANIMATIONS CFG_FEAT_XML_PATCHER CFG_FEAT_RRO_OVERLAYS \
     CFG_FEAT_VIDEO_DEPTH CFG_FEAT_MULTITASK CFG_FEAT_DISPLAY_HZ CFG_FEAT_COLOR_EXPERT \
     CFG_FEAT_FLAGSHIP_AUDIO CFG_FEAT_FLAGSHIP_SUITE \
-    CFG_FEAT_CAMERA_PRO CFG_FEAT_LEICA_BRIDGE
+    CFG_FEAT_CAMERA_PRO CFG_FEAT_LEICA_BRIDGE CFG_FEAT_AD_GUARD
 
   [ -r "$_cs_cfg_file" ] || return 0
 
@@ -375,6 +376,9 @@ cs_load_config() {
       FEAT_LEICA_BRIDGE)
         case "$_cs_v" in auto|1|0) CFG_FEAT_LEICA_BRIDGE="$_cs_v" ;; esac
         ;;
+      FEAT_AD_GUARD)
+        case "$_cs_v" in auto|1|0) CFG_FEAT_AD_GUARD="$_cs_v" ;; esac
+        ;;
     esac
   done < "$_cs_cfg_file"
 }
@@ -409,6 +413,7 @@ cs_resolve_features() {
   EFF_FEAT_FLAGSHIP_SUITE="0"
   EFF_FEAT_CAMERA_PRO="0"
   EFF_FEAT_LEICA_BRIDGE="0"
+  EFF_FEAT_AD_GUARD="0"
 
   export CS_EFF_TIER CS_EFF_TIER_LABEL \
     EFF_FEAT_AOD_UNLOCK \
@@ -416,7 +421,12 @@ cs_resolve_features() {
     EFF_FEAT_RRO_OVERLAYS EFF_FEAT_VIDEO_DEPTH EFF_FEAT_MULTITASK \
     EFF_FEAT_DISPLAY_HZ EFF_FEAT_COLOR_EXPERT \
     EFF_FEAT_FLAGSHIP_AUDIO EFF_FEAT_FLAGSHIP_SUITE \
-    EFF_FEAT_CAMERA_PRO EFF_FEAT_LEICA_BRIDGE
+    EFF_FEAT_CAMERA_PRO EFF_FEAT_LEICA_BRIDGE EFF_FEAT_AD_GUARD
+
+  # HyperOS System Ad-Guard: ON by default across ALL tiers (including Native Flagship) unless explicitly 0
+  case "$CFG_FEAT_AD_GUARD" in
+    1|auto) EFF_FEAT_AD_GUARD="1" ;;
+  esac
 
   # Native Flagship Passthrough (motion_only):
   # Factory ROM already has device_level >= 3 + blur -> skip redundant overrides cleanly!

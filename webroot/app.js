@@ -4,7 +4,7 @@ const CTL_SCRIPT = '/data/adb/modules/coresurface/lib/webui_ctl.sh';
 const VALID_TIERS = new Set(['auto', 'low', 'balanced_pro', 'flagship']);
 const VALID_KEYS = new Set([
   'FEAT_AOD_UNLOCK', 'FEAT_FLAGSHIP_AUDIO', 'FEAT_FLAGSHIP_SUITE',
-  'FEAT_CAMERA_PRO', 'FEAT_LEICA_BRIDGE', 'FEAT_BLUR', 'FEAT_ANIMATIONS',
+  'FEAT_CAMERA_PRO', 'FEAT_LEICA_BRIDGE', 'FEAT_AD_GUARD', 'FEAT_BLUR', 'FEAT_ANIMATIONS',
   'FEAT_XML_PATCHER', 'FEAT_RRO_OVERLAYS', 'FEAT_VIDEO_DEPTH',
   'FEAT_MULTITASK', 'FEAT_DISPLAY_HZ', 'FEAT_COLOR_EXPERT'
 ]);
@@ -265,13 +265,22 @@ async function refreshStatus() {
     setSegmentValue('FEAT_AOD_UNLOCK', kv.eff_feat_aod_unlock === '1' ? '1' : '0');
     setSegmentValue('FEAT_FLAGSHIP_AUDIO', kv.eff_feat_flagship_audio === '1' ? '1' : '0');
     setSegmentValue('FEAT_FLAGSHIP_SUITE', kv.eff_feat_flagship_suite === '1' ? '1' : '0');
+    setSegmentValue('FEAT_AD_GUARD', kv.eff_feat_ad_guard === '1' ? '1' : '0');
     setSegmentValue('FEAT_CAMERA_PRO', kv.cfg_feat_camera_pro === '0' ? '0' : '1');
     setSegmentValue('FEAT_LEICA_BRIDGE', kv.cfg_feat_leica_bridge === '0' ? '0' : '1');
 
     const camCapsCount = kv.cam_pro_cap_count || '1';
+    const adPkgs = Number(kv.ad_pkgs_disabled || 0);
+    const adHosts = kv.ad_hosts_status || 'skipped';
+    const adExtra = adPkgs > 0 && adHosts === 'mounted'
+      ? ('Active · ' + adPkgs + ' pkgs + Hosts')
+      : (adPkgs > 0
+        ? ('Active · ' + adPkgs + ' pkgs' + (adHosts === 'external_active' ? ' (Ext Hosts)' : ''))
+        : (adHosts === 'mounted' ? 'Active · Hosts' : 'Active'));
     renderVerifyPill('FEAT_AOD_UNLOCK', kv.verify_feat_aod_unlock, pendingSet.has('FEAT_AOD_UNLOCK'));
     renderVerifyPill('FEAT_FLAGSHIP_AUDIO', kv.verify_feat_flagship_audio, pendingSet.has('FEAT_FLAGSHIP_AUDIO'));
     renderVerifyPill('FEAT_FLAGSHIP_SUITE', kv.verify_feat_flagship_suite, pendingSet.has('FEAT_FLAGSHIP_SUITE'));
+    renderVerifyPill('FEAT_AD_GUARD', kv.verify_feat_ad_guard, pendingSet.has('FEAT_AD_GUARD'), adExtra);
     renderVerifyPill(
       'FEAT_CAMERA_PRO',
       kv.verify_feat_camera_pro,
@@ -333,6 +342,9 @@ async function refreshStatus() {
       : 'Stock Color';
     const audioSuiteStr = 'Audio ' + (kv.eff_feat_flagship_audio === '1' ? 'Flagship ON' : 'Stock')
       + ' · Porting Suite ' + (kv.eff_feat_flagship_suite === '1' ? 'ON' : 'OFF');
+    const adSummaryStr = kv.eff_feat_ad_guard !== '1'
+      ? 'OFF'
+      : (adPkgs + ' pkg(s) disabled · Hosts ' + adHosts);
     const camSummaryStr = 'HAL ' + (kv.cam_hal_level || 'UNKNOWN')
       + ' · ' + (kv.cam_isp || 'generic').toUpperCase()
       + ' · Leica ' + (kv.cam_leica_source || 'none');
@@ -349,6 +361,7 @@ async function refreshStatus() {
       makeKvRow('ROM & RAM', romStr + ' · ' + (kv.ram_mb || '0') + ' MB'),
       makeKvRow('Blur & Color', blurMode + ' · ' + colorMode),
       makeKvRow('Audio & Suite', audioSuiteStr),
+      makeKvRow('System Ad-Guard', adSummaryStr),
       makeKvRow('Camera Engine', camSummaryStr),
       makeKvRow('OS Bug Logic', bugSummary),
       makeKvRow('Standalone Layer 1', 'Props ' + (kv.verify_props_matched || '0') + '/' + (kv.verify_props_total || '0')
@@ -399,7 +412,9 @@ async function updateConfig(key, value) {
   await runAction('Saving ' + key + '=' + value + '…', async () => {
     try {
       const res = await ksuExec(CTL_SCRIPT + ' set ' + key + ' ' + value);
-      document.getElementById('reboot-banner').classList.remove('hidden');
+      if (key !== 'FEAT_AD_GUARD') {
+        document.getElementById('reboot-banner').classList.remove('hidden');
+      }
       setToast(res);
       await refreshStatus();
     } catch (err) {

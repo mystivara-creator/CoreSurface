@@ -24,6 +24,8 @@ MODDIR=${CORESURFACE_MODDIR:-$(dirname -- "$SCRIPT_DIR")}
 . "$MODDIR/lib/os_bug_logic.sh"
 # shellcheck source=lib/camera_probe.sh
 . "$MODDIR/lib/camera_probe.sh"
+# shellcheck source=lib/ad_guard.sh
+. "$MODDIR/lib/ad_guard.sh"
 
 CS_CONFIG_FILE="$CS_STATE_DIR/config.prop"
 CS_COREFLOW_DIR=${CORESURFACE_COREFLOW_DIR:-/data/adb/modules/cfae_framework}
@@ -116,7 +118,7 @@ cs_module_version() {
       fi
     done < "$MODDIR/module.prop"
   fi
-  printf '%s' "${_cs_mv:-v1.4.2}"
+  printf '%s' "${_cs_mv:-v1.5.0}"
 }
 
 cs_clear_legacy_overrides() {
@@ -150,7 +152,7 @@ cs_cmd_status() {
   # Single-pass pure-POSIX read of state.prop (0 awk forks)
   _cs_wd_status="" _cs_wd_reason="" _cs_pending_keys=""
   _cs_xml_status="" _cs_xml_source="" _cs_xml_tags=""
-  _cs_rro_status="" _cs_rro_staged=""
+  _cs_rro_status="" _cs_rro_staged="" _cs_ad_hosts_st="" _cs_ad_pkgs_st="" _cs_ad_pkgs_n=""
   if [ -r "$CS_STATE_FILE" ]; then
     while IFS='=' read -r _cs_sk _cs_sv || [ -n "$_cs_sk" ]; do
       case "$_cs_sk" in
@@ -162,6 +164,9 @@ cs_cmd_status() {
         XML_PATCHED_TAGS) _cs_xml_tags="$_cs_sv" ;;
         RRO_STATUS)       _cs_rro_status="$_cs_sv" ;;
         RRO_STAGED_COUNT) _cs_rro_staged="$_cs_sv" ;;
+        AD_HOSTS_STATUS)  _cs_ad_hosts_st="$_cs_sv" ;;
+        AD_PKGS_STATUS)   _cs_ad_pkgs_st="$_cs_sv" ;;
+        AD_PKGS_DISABLED) _cs_ad_pkgs_n="$_cs_sv" ;;
       esac
     done < "$CS_STATE_FILE"
   fi
@@ -177,7 +182,8 @@ cs_cmd_status() {
   fi
 
   # Single-pass pure-POSIX read of verify.state (0 awk forks)
-  _v_faod="" _v_faud="" _v_fsu="" _v_fbl="" _v_fce="" _v_fan="" _v_fcam="" _v_fleica=""
+  _v_faod="" _v_faud="" _v_fsu="" _v_fbl="" _v_fce="" _v_fan="" _v_fcam="" _v_fleica="" _v_fad=""
+  _v_adp="" _v_adh=""
   _v_xmlm="" _v_rroa="" _v_rrot="" _v_ptot="" _v_pmat="" _v_fver="" _v_fev="" _v_pct=""
   if [ -r "$CS_VERIFY_FILE" ]; then
     while IFS='=' read -r _cs_vk _cs_vv || [ -n "$_cs_vk" ]; do
@@ -187,6 +193,9 @@ cs_cmd_status() {
         VERIFY_FEAT_FLAGSHIP_SUITE) _v_fsu="$_cs_vv" ;;
         VERIFY_FEAT_CAMERA_PRO)     _v_fcam="$_cs_vv" ;;
         VERIFY_FEAT_LEICA_BRIDGE)   _v_fleica="$_cs_vv" ;;
+        VERIFY_FEAT_AD_GUARD)       _v_fad="$_cs_vv" ;;
+        VERIFY_AD_PKGS_DISABLED)    _v_adp="$_cs_vv" ;;
+        VERIFY_AD_HOSTS_STATUS)     _v_adh="$_cs_vv" ;;
         VERIFY_FEAT_BLUR)           _v_fbl="$_cs_vv" ;;
         VERIFY_FEAT_ANIMATIONS)     _v_fan="$_cs_vv" ;;
         VERIFY_FEAT_COLOR_EXPERT)   _v_fce="$_cs_vv" ;;
@@ -239,6 +248,7 @@ cs_cmd_status() {
   printf 'cfg_feat_flagship_suite=%s\n' "$CFG_FEAT_FLAGSHIP_SUITE"
   printf 'cfg_feat_camera_pro=%s\n' "$CFG_FEAT_CAMERA_PRO"
   printf 'cfg_feat_leica_bridge=%s\n' "$CFG_FEAT_LEICA_BRIDGE"
+  printf 'cfg_feat_ad_guard=%s\n' "$CFG_FEAT_AD_GUARD"
   printf 'eff_feat_blur=%s\n' "$EFF_FEAT_BLUR"
   printf 'eff_feat_adv_textures=%s\n' "$EFF_FEAT_ADV_TEXTURES"
   printf 'eff_feat_color_expert=%s\n' "$EFF_FEAT_COLOR_EXPERT"
@@ -248,6 +258,7 @@ cs_cmd_status() {
   printf 'eff_feat_flagship_suite=%s\n' "$EFF_FEAT_FLAGSHIP_SUITE"
   printf 'eff_feat_camera_pro=%s\n' "$EFF_FEAT_CAMERA_PRO"
   printf 'eff_feat_leica_bridge=%s\n' "$EFF_FEAT_LEICA_BRIDGE"
+  printf 'eff_feat_ad_guard=%s\n' "$EFF_FEAT_AD_GUARD"
 
   printf 'cam_probed=%s\n' "$CS_CAM_PROBED"
   printf 'cam_isp=%s\n' "$CS_CAM_ISP"
@@ -268,6 +279,10 @@ cs_cmd_status() {
   printf 'cam_watchdog_status=%s\n' "$CS_CAM_WATCHDOG_STATUS"
   printf 'cam_watchdog_reason=%s\n' "$CS_CAM_WATCHDOG_REASON"
 
+  printf 'ad_hosts_status=%s\n' "${_v_adh:-${_cs_ad_hosts_st:-skipped}}"
+  printf 'ad_pkgs_status=%s\n' "${_cs_ad_pkgs_st:-skipped}"
+  printf 'ad_pkgs_disabled=%s\n' "${_v_adp:-${_cs_ad_pkgs_n:-0}}"
+
   printf 'xml_status=%s\n' "${_cs_xml_status:-skipped}"
   printf 'xml_source=%s\n' "${_cs_xml_source:-none}"
   printf 'xml_patched_tags=%s\n' "${_cs_xml_tags:-0}"
@@ -283,6 +298,7 @@ cs_cmd_status() {
   printf 'verify_feat_flagship_suite=%s\n' "$_v_fsu"
   printf 'verify_feat_camera_pro=%s\n' "$_v_fcam"
   printf 'verify_feat_leica_bridge=%s\n' "$_v_fleica"
+  printf 'verify_feat_ad_guard=%s\n' "$_v_fad"
   printf 'verify_feat_blur=%s\n' "$_v_fbl"
   printf 'verify_feat_animations=%s\n' "$_v_fan"
   printf 'verify_feat_color_expert=%s\n' "$_v_fce"
@@ -338,7 +354,7 @@ cs_cmd_set() {
       cs_cmd_tier "$_cs_set_v"
       return $?
       ;;
-    FEAT_AOD_UNLOCK|FEAT_FLAGSHIP_AUDIO|FEAT_FLAGSHIP_SUITE|FEAT_CAMERA_PRO|FEAT_LEICA_BRIDGE|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_XML_PATCHER|FEAT_RRO_OVERLAYS|FEAT_VIDEO_DEPTH|FEAT_MULTITASK|FEAT_DISPLAY_HZ|FEAT_COLOR_EXPERT)
+    FEAT_AOD_UNLOCK|FEAT_FLAGSHIP_AUDIO|FEAT_FLAGSHIP_SUITE|FEAT_CAMERA_PRO|FEAT_LEICA_BRIDGE|FEAT_AD_GUARD|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_XML_PATCHER|FEAT_RRO_OVERLAYS|FEAT_VIDEO_DEPTH|FEAT_MULTITASK|FEAT_DISPLAY_HZ|FEAT_COLOR_EXPERT)
       case "$_cs_set_v" in
         auto|1|0) ;;
         *)
@@ -357,6 +373,14 @@ cs_cmd_set() {
   cs_write_config_key "$_cs_set_k" "$_cs_set_v"
 
   cs_sync_rro_for_next_boot || true
+  if [ "$_cs_set_k" = "FEAT_AD_GUARD" ]; then
+    cs_ad_hosts_apply || true
+    cs_ad_guard_sync_pkgs 1 || true
+    cs_verifier_run || true
+    cs_log "WebUI live-synced FEAT_AD_GUARD=${_cs_set_v} (instant apply, no reboot required)."
+    printf 'Ad-Guard updated (%s=%s) and applied immediately.\n' "$_cs_set_k" "$_cs_set_v"
+    return 0
+  fi
   case "$_cs_set_k" in
     FEAT_AOD_UNLOCK|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_MULTITASK|FEAT_DISPLAY_HZ)
       cs_settings_sync_all || true
@@ -391,9 +415,11 @@ cs_cmd_hot_sync() {
   cs_reassert_computility_props || true
   cs_rro_enable_staged || true
   cs_settings_sync_all || true
+  cs_ad_hosts_apply || true
+  cs_ad_guard_sync_pkgs 1 || true
   cs_os_bug_scan "late" "$MODDIR" || true
   cs_verifier_run || true
-  cs_log "WebUI triggered Computility + Camera + RRO + settings hot-sync & re-verification."
+  cs_log "WebUI triggered Computility + Camera + RRO + Ad-Guard + settings hot-sync & re-verification."
   printf 'Hot-Sync & re-verification completed without reboot.\n'
 }
 
@@ -465,9 +491,12 @@ cs_cmd_diag_report() {
     "$(cs_verify_get VERIFY_RRO_TOTAL)" "$_dr_rro_note" \
     "$(cs_verify_get VERIFY_FEAT_COLOR_EXPERT)" \
     "$(cs_verify_get VERIFY_FEAT_AOD_UNLOCK)"
-  printf 'Flagship Porting: Audio & Speaker=%s | Porting Suite=%s\n' \
+  printf 'Flagship Porting: Audio & Speaker=%s | Porting Suite=%s | System Ad-Guard=%s (pkgs=%s, hosts=%s)\n' \
     "$(cs_verify_get VERIFY_FEAT_FLAGSHIP_AUDIO)" \
-    "$(cs_verify_get VERIFY_FEAT_FLAGSHIP_SUITE)"
+    "$(cs_verify_get VERIFY_FEAT_FLAGSHIP_SUITE)" \
+    "$(cs_verify_get VERIFY_FEAT_AD_GUARD)" \
+    "$(cs_verify_get VERIFY_AD_PKGS_DISABLED)" \
+    "$(cs_verify_get VERIFY_AD_HOSTS_STATUS)"
   printf 'Camera Engine: Pro=%s | Leica Bridge=%s (source=%s, companion=%s) | HAL=%s ISP=%s RAW=%s Manual=%s 4K60=%s 10bit=%s | Watchdog=%s (crashes=%s)\n' \
     "$(cs_verify_get VERIFY_FEAT_CAMERA_PRO)" \
     "$(cs_verify_get VERIFY_FEAT_LEICA_BRIDGE)" \
