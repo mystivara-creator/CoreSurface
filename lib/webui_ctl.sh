@@ -118,7 +118,7 @@ cs_module_version() {
       fi
     done < "$MODDIR/module.prop"
   fi
-  printf '%s' "${_cs_mv:-v1.5.0}"
+  printf '%s' "${_cs_mv:-v1.5.1}"
 }
 
 cs_clear_legacy_overrides() {
@@ -382,7 +382,7 @@ cs_cmd_set() {
     return 0
   fi
   case "$_cs_set_k" in
-    FEAT_AOD_UNLOCK|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_MULTITASK|FEAT_DISPLAY_HZ)
+    FEAT_BLUR|FEAT_ANIMATIONS|FEAT_MULTITASK)
       cs_settings_sync_all || true
       ;;
   esac

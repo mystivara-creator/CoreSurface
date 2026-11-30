@@ -564,10 +564,10 @@ assert_file_contains "$SB_SETTINGS_DB" "global|disable_window_blurs=1" "Disablin
 assert_file_not_contains "$SB_SETTINGS_DB" "global|enable_freeform_support=" "Disabling FEAT_MULTITASK deletes key whose original was null"
 assert_file_contains "$SB_SETTINGS_LOG" "--user 0 delete global enable_freeform_support" "Settings TX deletes null-original key via --user 0"
 
-# Verify uninstall.sh rolls back remaining keys (including Engine IPC) and cleans state dir
-assert_file_contains "$SB_SETTINGS_DB" "system|miui_refresh_rate_adaptive=1" "FEAT_DISPLAY_HZ setting active before uninstall"
+# Verify uninstall.sh rolls back remaining keys and cleans state dir
+assert_file_contains "$SB_SETTINGS_DB" "system|deviceLevelList=" "FEAT_ANIMATIONS deviceLevelList setting active before uninstall"
 PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" sh "$SB_MOD/uninstall.sh"
-assert_file_not_contains "$SB_SETTINGS_DB" "system|miui_refresh_rate_adaptive=" "uninstall.sh rolls back remaining settings before deleting state"
+assert_file_not_contains "$SB_SETTINGS_DB" "system|deviceLevelList=" "uninstall.sh rolls back remaining settings before deleting state"
 assert_eq "$( [ -d "$SB_STATE" ] && printf 'exists' || printf 'removed' )" "removed" "uninstall.sh removes state directory"
 
 # ---------------------------------------------------------------------------
@@ -734,7 +734,9 @@ PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_
   sh "$SB_MOD/lib/webui_ctl.sh" tier flagship >/dev/null
 assert_file_contains "$SB_STATE/config.prop" "CS_TIER_MODE=flagship" "tier flagship sets CS_TIER_MODE=flagship"
 assert_file_contains "$SB_SETTINGS_DB" "global|disable_window_blurs=0" "tier flagship immediately hot-syncs settings"
-assert_file_contains "$SB_SETTINGS_DB" "secure|aod_mode_time=0" "Non-LTPO AOD sets secure/aod_mode_time=0"
+assert_file_not_contains "$SB_SETTINGS_DB" "secure|doze_always_on=" "Unlock-Only policy: CoreSurface never auto-forces secure/doze_always_on"
+assert_file_not_contains "$SB_SETTINGS_DB" "secure|aod_mode_time=" "Unlock-Only policy: CoreSurface never auto-forces secure/aod_mode_time"
+assert_file_not_contains "$SB_SETTINGS_DB" "system|miui_refresh_rate_adaptive=" "Unlock-Only policy: CoreSurface never auto-forces system/miui_refresh_rate_adaptive"
 
 PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" tier low >/dev/null
@@ -748,7 +750,7 @@ assert_file_contains "$SB_SETTINGS_DB" "global|disable_window_blurs=0" "hot-sync
 _diag=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" diag-report)
 printf '%s\n' "$_diag" > "$SB/diag.txt"
-assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.5.0 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.5.0 header"
+assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.5.1 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.5.1 header"
 assert_file_contains "$SB/diag.txt" "Custom Color Expert:" "diag-report includes Custom Color Expert status"
 assert_file_contains "$SB/diag.txt" "AOD Unlock:" "diag-report includes AOD Unlock status"
 
@@ -1045,8 +1047,8 @@ run_service
 _act_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
   CORESURFACE_MEMINFO="$SB_MEMINFO" sh "$SB_MOD/action.sh")
 printf '%s\n' "$_act_out" > "$SB/action.out"
-assert_file_contains "$SB/action.out" "CoreSurface v1.5.0 - Live Sync & Diagnostics" "action.sh prints live sync banner"
-assert_file_contains "$SB/action.out" "=== CoreSurface v1.5.0 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
+assert_file_contains "$SB/action.out" "CoreSurface v1.5.1 - Live Sync & Diagnostics" "action.sh prints live sync banner"
+assert_file_contains "$SB/action.out" "=== CoreSurface v1.5.1 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
 
 # Test uninstall.sh cleanly removes state directory
 PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
@@ -1308,16 +1310,16 @@ assert_file_contains "$SB_PROPS_LOG" "ro.launcher.blur.appLaunch=1" "Native flag
 assert_file_contains "$SB_PROPS_LOG" "persist.sys.multi_task.mask_blur_enable=true" "Native flagship GPU retains Recents mask blur"
 
 # ---------------------------------------------------------------------------
-printf '=== Test 23: v1.5.0 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
+printf '=== Test 23: v1.5.1 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
 setup_sandbox "t23_v140_english_and_binder_cb"
 write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
 write_mock_meminfo "7500000"
 write_sample_xml "$SB_XML_DIR1/kunzite.xml"
 
-assert_file_contains "$REPO_ROOT/module.prop" "version=v1.5.0" "module.prop is at v1.5.0"
-assert_file_contains "$REPO_ROOT/module.prop" "versionCode=150" "module.prop is at versionCode=150"
+assert_file_contains "$REPO_ROOT/module.prop" "version=v1.5.1" "module.prop is at v1.5.1"
+assert_file_contains "$REPO_ROOT/module.prop" "versionCode=151" "module.prop is at versionCode=151"
 assert_file_contains "$REPO_ROOT/webroot/index.html" '<html lang="en">' "WebUI declares English locale (lang=en)"
-assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.5.0' "WebUI displays v1.5.0 badge"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.5.1' "WebUI displays v1.5.1 badge"
 assert_file_contains "$REPO_ROOT/customize.sh" 'SELECT CORESURFACE TIER MODE' "Volume-key installer prompts are in English"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'window_animation_scale' "CoreSurface never touches Developer Options window_animation_scale"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'transition_animation_scale' "CoreSurface never touches Developer Options transition_animation_scale"
@@ -1495,7 +1497,7 @@ _t26_diag_out="$SB/exports/coresurface-diag.txt"
 _t26_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" export-diag "$_t26_diag_out")
 assert_eq "$_t26_out" "Diagnostic exported to $_t26_diag_out" "webui_ctl export-diag reports exported file path"
-assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.5.0 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.5.0 report header"
+assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.5.1 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.5.1 report header"
 assert_file_contains "$_t26_diag_out" "Camera Engine:" "Exported diagnostic file includes Camera Engine telemetry"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Camera Pro Engine" "WebUI displays Camera Pro Engine toggle card"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Leica Camera Bridge" "WebUI displays Leica Camera Bridge card"
@@ -2156,6 +2158,17 @@ assert_file_contains "$REPO_ROOT/webroot/index.html" 'data-key="FEAT_AD_GUARD"' 
 # shellcheck disable=SC2016
 assert_file_contains "$REPO_ROOT/scripts/package.sh" '"$STAGE_DIR/lib/ad_guard.sh"' "package.sh marks lib/ad_guard.sh executable"
 assert_file_contains "$REPO_ROOT/scripts/package.sh" '"lib/ad_guard.sh"' "package.sh verifies lib/ad_guard.sh inside release ZIP"
+
+# 32e: Unlock-Only Policy — upgrading from <= v1.5.0 cleanly restores previously backed-up AOD & Refresh Rate user toggles
+printf 'secure|doze_always_on=0\nsecure|aod_mode_time=1\nsystem|miui_refresh_rate_adaptive=0\n' > "$SB_STATE/settings_backup.prop"
+printf 'secure|doze_always_on=1\nsecure|aod_mode_time=0\nsystem|miui_refresh_rate_adaptive=1\n' > "$SB_SETTINGS_DB"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_HOSTS_TARGET="$SB/stock_hosts" CORESURFACE_PROC_MOUNTS="$SB_PROC_MOUNTS" \
+  CORESURFACE_MODULES_DIR="$SB/ext_mods" \
+  sh "$SB_MOD/lib/webui_ctl.sh" hot-sync >/dev/null
+assert_file_contains "$SB_SETTINGS_DB" "secure|doze_always_on=0" "Upgrade rollback restores user's original secure/doze_always_on=0"
+assert_file_contains "$SB_SETTINGS_DB" "secure|aod_mode_time=1" "Upgrade rollback restores user's original secure/aod_mode_time=1"
+assert_file_contains "$SB_SETTINGS_DB" "system|miui_refresh_rate_adaptive=0" "Upgrade rollback restores user's original system/miui_refresh_rate_adaptive=0"
 
 # ---------------------------------------------------------------------------
 printf '\nResults: %s passed, %s failed\n' "$PASS_COUNT" "$FAIL_COUNT"

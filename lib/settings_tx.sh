@@ -390,19 +390,13 @@ cs_settings_sync_all() {
     cs_settings_rollback_key "global" "force_resizable_activities" || true
   fi
 
-  if [ "$EFF_FEAT_DISPLAY_HZ" = "1" ]; then
-    cs_settings_apply_key "FEAT_DISPLAY_HZ" "system" "miui_refresh_rate_adaptive" "1" || true
-  else
-    cs_settings_rollback_key "system" "miui_refresh_rate_adaptive" || true
-  fi
-
-  if [ "$EFF_FEAT_AOD_UNLOCK" = "1" ]; then
-    cs_settings_apply_key "FEAT_AOD_UNLOCK" "secure" "doze_always_on" "1" || true
-    cs_settings_apply_key "FEAT_AOD_UNLOCK" "secure" "aod_mode_time" "0" || true
-  else
-    cs_settings_rollback_key "secure" "doze_always_on" || true
-    cs_settings_rollback_key "secure" "aod_mode_time" || true
-  fi
+  # Unlock-Only Policy (respect user preferences in HyperOS Settings):
+  # CoreSurface exposes hidden Always/Scheduled AOD & Refresh Rate menus via XML + RRO + props,
+  # and NEVER forces user-facing toggles (doze_always_on, aod_mode_time, miui_refresh_rate_adaptive)
+  # ON automatically. If an older CoreSurface build (<= v1.5.0) backed up these keys, restore once.
+  cs_settings_rollback_key "system" "miui_refresh_rate_adaptive" || true
+  cs_settings_rollback_key "secure" "doze_always_on" || true
+  cs_settings_rollback_key "secure" "aod_mode_time" || true
 
   if [ "${CS_SETTINGS_BINDER_FAILED:-0}" = "1" ]; then
     cs_log "Settings TX: Android 15/16 root Binder restricted; skipping settings writes cleanly."

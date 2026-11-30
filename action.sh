@@ -12,7 +12,7 @@ if [ -r "$MODDIR/module.prop" ]; then
     fi
   done < "$MODDIR/module.prop"
 fi
-_cs_ver=${_cs_ver:-v1.5.0}
+_cs_ver=${_cs_ver:-v1.5.1}
 
 printf '================================================\n'
 printf '  CoreSurface %s - Live Sync & Diagnostics\n' "$_cs_ver"
