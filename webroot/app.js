@@ -5,7 +5,7 @@ const VALID_TIERS = new Set(['auto', 'low', 'balanced_pro', 'flagship']);
 const VALID_KEYS = new Set([
   'FEAT_AOD_UNLOCK', 'FEAT_FLAGSHIP_AUDIO', 'FEAT_FLAGSHIP_SUITE',
   'FEAT_CAMERA_PRO', 'FEAT_LEICA_BRIDGE', 'FEAT_AD_GUARD', 'FEAT_HAPTIC_PRO',
-  'FEAT_BLUR', 'FEAT_ANIMATIONS',
+  'FEAT_CN_PUSH_FIX', 'FEAT_BLUR', 'FEAT_ANIMATIONS',
   'FEAT_XML_PATCHER', 'FEAT_RRO_OVERLAYS', 'FEAT_VIDEO_DEPTH',
   'FEAT_MULTITASK', 'FEAT_DISPLAY_HZ', 'FEAT_COLOR_EXPERT'
 ]);
@@ -127,6 +127,14 @@ function renderVerifyPill(featKey, status, isPending, extraLabel) {
     case 'hardware_limited':
       el.classList.add('v-warn');
       el.textContent = extraLabel || 'Hardware Limited';
+      break;
+    case 'native_global':
+      el.classList.add('v-ok');
+      el.textContent = 'Native Global ROM';
+      break;
+    case 'gms_missing':
+      el.classList.add('v-warn');
+      el.textContent = 'GMS Not Installed';
       break;
     case 'auto_reverted':
       el.classList.add('v-danger');
@@ -271,6 +279,7 @@ async function refreshStatus() {
     setSegmentValue('FEAT_FLAGSHIP_AUDIO', kv.eff_feat_flagship_audio === '1' ? '1' : '0');
     setSegmentValue('FEAT_FLAGSHIP_SUITE', kv.eff_feat_flagship_suite === '1' ? '1' : '0');
     setSegmentValue('FEAT_AD_GUARD', kv.eff_feat_ad_guard === '1' ? '1' : '0');
+    setSegmentValue('FEAT_CN_PUSH_FIX', kv.cfg_feat_cn_push_fix === '0' ? '0' : '1');
     setSegmentValue('FEAT_HAPTIC_PRO', kv.cfg_feat_haptic_pro === '0' ? '0' : '1');
     setSegmentValue('FEAT_CAMERA_PRO', kv.cfg_feat_camera_pro === '0' ? '0' : '1');
     setSegmentValue('FEAT_LEICA_BRIDGE', kv.cfg_feat_leica_bridge === '0' ? '0' : '1');
@@ -291,6 +300,7 @@ async function refreshStatus() {
     renderVerifyPill('FEAT_FLAGSHIP_AUDIO', kv.verify_feat_flagship_audio, pendingSet.has('FEAT_FLAGSHIP_AUDIO'));
     renderVerifyPill('FEAT_FLAGSHIP_SUITE', kv.verify_feat_flagship_suite, pendingSet.has('FEAT_FLAGSHIP_SUITE'));
     renderVerifyPill('FEAT_AD_GUARD', kv.verify_feat_ad_guard, pendingSet.has('FEAT_AD_GUARD'), adExtra);
+    renderVerifyPill('FEAT_CN_PUSH_FIX', kv.verify_feat_cn_push_fix, pendingSet.has('FEAT_CN_PUSH_FIX'), 'Active · FCM Real-Time');
     renderVerifyPill('FEAT_HAPTIC_PRO', kv.verify_feat_haptic_pro, pendingSet.has('FEAT_HAPTIC_PRO'), hapticExtra);
     renderVerifyPill(
       'FEAT_CAMERA_PRO',
@@ -315,6 +325,17 @@ async function refreshStatus() {
       } else {
         hapticDesc.textContent = 'ERM rotor motor detected — Fail-Closed skip active to prevent buzzy or broken vibration on non-linear hardware.';
       }
+    }
+
+    const hapticList = document.getElementById('haptic-inspector-list');
+    if (hapticList) {
+      hapticList.replaceChildren(
+        makeKvRow('Detected Motor Class', hapticLabel),
+        makeKvRow('Stock sys.haptic.motor', kv.haptic_motor || 'unknown'),
+        makeKvRow('Amplitude Control HAL', formatBoolCap(kv.haptic_has_amplitude)),
+        makeKvRow('Composition Primitives', formatBoolCap(kv.haptic_has_primitives)),
+        makeKvRow('Vendor RichTap HAL', formatBoolCap(kv.haptic_has_richtap))
+      );
     }
 
     // Honest Leica Bridge dynamic description
@@ -369,6 +390,9 @@ async function refreshStatus() {
     const adSummaryStr = kv.eff_feat_ad_guard !== '1'
       ? 'OFF'
       : (adPkgs + ' pkg(s) disabled · Hosts ' + adHosts);
+    const cnPushSummaryStr = kv.cfg_feat_cn_push_fix === '0'
+      ? 'OFF'
+      : (kv.verify_feat_cn_push_fix || kv.cn_push_status || 'pending');
     const hapticSummaryStr = kv.cfg_feat_haptic_pro === '0'
       ? 'OFF'
       : (hapticLabel + ' · ' + (kv.verify_feat_haptic_pro || 'pending'));
@@ -390,6 +414,7 @@ async function refreshStatus() {
       makeKvRow('Audio & Suite', audioSuiteStr),
       makeKvRow('Haptic Engine', hapticSummaryStr),
       makeKvRow('System Ad-Guard', adSummaryStr),
+      makeKvRow('CN ROM Push Fix', cnPushSummaryStr),
       makeKvRow('Camera Engine', camSummaryStr),
       makeKvRow('OS Bug Logic', bugSummary),
       makeKvRow('Standalone Layer 1', 'Props ' + (kv.verify_props_matched || '0') + '/' + (kv.verify_props_total || '0')
@@ -440,7 +465,7 @@ async function updateConfig(key, value) {
   await runAction('Saving ' + key + '=' + value + '…', async () => {
     try {
       const res = await ksuExec(CTL_SCRIPT + ' set ' + key + ' ' + value);
-      if (key !== 'FEAT_AD_GUARD') {
+      if (key !== 'FEAT_AD_GUARD' && key !== 'FEAT_CN_PUSH_FIX') {
         document.getElementById('reboot-banner').classList.remove('hidden');
       }
       setToast(res);
@@ -499,6 +524,30 @@ document.getElementById('btn-cam-rollback').addEventListener('click', () => {
       await refreshStatus();
     } catch (err) {
       setToast('Camera Safe Rollback failed: ' + err.message);
+    }
+  });
+});
+
+document.getElementById('btn-export-config').addEventListener('click', () => {
+  runAction('Backing up config…', async () => {
+    try {
+      const msg = await ksuExec(CTL_SCRIPT + ' export-config');
+      setToast((msg || 'Config backed up to /sdcard/Download/coresurface-config.prop').trim());
+    } catch (err) {
+      setToast('Backup failed: ' + err.message);
+    }
+  });
+});
+
+document.getElementById('btn-import-config').addEventListener('click', () => {
+  runAction('Restoring config backup…', async () => {
+    try {
+      const msg = await ksuExec(CTL_SCRIPT + ' import-config');
+      document.getElementById('reboot-banner').classList.remove('hidden');
+      setToast((msg || 'Config restored.').trim());
+      await refreshStatus();
+    } catch (err) {
+      setToast('Restore failed: ' + err.message);
     }
   });
 });

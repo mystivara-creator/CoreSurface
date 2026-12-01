@@ -185,7 +185,7 @@ if [ -r "$_cs_modpath/module.prop" ]; then
     fi
   done < "$_cs_modpath/module.prop"
 fi
-_cs_mod_ver=${_cs_mod_ver:-v1.5.2}
+_cs_mod_ver=${_cs_mod_ver:-v1.6.0}
 
 _cs_ui_print "- Installing CoreSurface ${_cs_mod_ver} (100% Standalone Flagship Experience)"
 
@@ -307,6 +307,7 @@ _cs_set_exec "$_cs_modpath/lib/os_bug_logic.sh"
 _cs_set_exec "$_cs_modpath/lib/camera_probe.sh"
 _cs_set_exec "$_cs_modpath/lib/ad_guard.sh"
 _cs_set_exec "$_cs_modpath/lib/haptic_probe.sh"
+_cs_set_exec "$_cs_modpath/lib/cn_push_fix.sh"
 _cs_set_exec "$_cs_modpath/lib/webui_ctl.sh"
 
 _cs_ui_print "- Watchdog armed (auto safe-mode disable after 2 consecutive failed boots)"

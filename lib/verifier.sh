@@ -522,13 +522,28 @@ cs_verifier_run() {
     esac
   fi
 
+  # Honest CN ROM Real-Time Push Fix verification (Deep-Sleep Safe)
+  _cs_v_cnp="skipped"
+  _cs_cnp_st=$(cs_state_get "CN_PUSH_STATUS")
+  if [ "${CFG_FEAT_CN_PUSH_FIX:-auto}" = "0" ]; then
+    _cs_v_cnp="disabled"
+  elif [ "$_cs_cnp_st" = "active" ]; then
+    _cs_v_cnp="verified_active"
+  elif [ "$_cs_cnp_st" = "native_global" ]; then
+    _cs_v_cnp="native_global"
+  elif [ "$_cs_cnp_st" = "gms_missing" ]; then
+    _cs_v_cnp="gms_missing"
+  else
+    _cs_v_cnp="skipped"
+  fi
+
   rm -f "${CS_V_SNAP_FILE:-}" 2>/dev/null || true
 
   for _cs_s in \
     "$_cs_v_blur" "$_cs_v_anim" "$CS_V_XML_FEAT" "$CS_V_RRO_FEAT" \
     "$CS_V_VIDEO_DEPTH" "$_cs_v_multi" "$_cs_v_hz" \
     "$_cs_v_color" "$_cs_v_aod" "$_cs_v_audio" "$_cs_v_suite" \
-    "$_cs_v_cam_pro" "$_cs_v_ad" "$_cs_v_haptic"
+    "$_cs_v_cam_pro" "$_cs_v_ad" "$_cs_v_haptic" "$_cs_v_cnp"
   do
     cs_score_tally "$_cs_s"
   done
@@ -554,6 +569,7 @@ cs_verifier_run() {
   cs_verify_set "VERIFY_FEAT_LEICA_BRIDGE" "$_cs_v_leica"
   cs_verify_set "VERIFY_FEAT_AD_GUARD" "$_cs_v_ad"
   cs_verify_set "VERIFY_FEAT_HAPTIC_PRO" "$_cs_v_haptic"
+  cs_verify_set "VERIFY_FEAT_CN_PUSH_FIX" "$_cs_v_cnp"
   cs_verify_set "VERIFY_AD_PKGS_DISABLED" "$_cs_ad_pkgs_n"
   cs_verify_set "VERIFY_AD_HOSTS_STATUS" "${_cs_ad_hosts_live:-skipped}"
 
@@ -576,6 +592,6 @@ cs_verifier_run() {
   fi
   _cs_rro_note=""
   [ -n "$CS_V_RRO_INACTIVE" ] && _cs_rro_note=" inactive=[${CS_V_RRO_INACTIVE}]"
-  cs_log "Verifier: score=${_cs_compat_pct}% (${CS_V_FEAT_VERIFIED}/${CS_V_FEAT_EVALUATED}), tier=${CS_EFF_TIER:-low}, props=${CS_V_PROPS_MATCHED}/${CS_V_PROPS_TOTAL}${_cs_ov_note}, xml=${CS_V_XML_MOUNT}, rro=${CS_V_RRO_ACTIVE}/${CS_V_RRO_TOTAL}${_cs_rro_note}, ad=${_cs_v_ad}(pkgs=${_cs_ad_pkgs_n},hosts=${_cs_ad_hosts_live:-skipped}), haptic=${_cs_v_haptic}(${CS_HAPTIC_CLASS:-erm})."
+  cs_log "Verifier: score=${_cs_compat_pct}% (${CS_V_FEAT_VERIFIED}/${CS_V_FEAT_EVALUATED}), tier=${CS_EFF_TIER:-low}, props=${CS_V_PROPS_MATCHED}/${CS_V_PROPS_TOTAL}${_cs_ov_note}, xml=${CS_V_XML_MOUNT}, rro=${CS_V_RRO_ACTIVE}/${CS_V_RRO_TOTAL}${_cs_rro_note}, ad=${_cs_v_ad}(pkgs=${_cs_ad_pkgs_n},hosts=${_cs_ad_hosts_live:-skipped}), haptic=${_cs_v_haptic}(${CS_HAPTIC_CLASS:-erm}), cn_push=${_cs_v_cnp}."
   return 0
 }

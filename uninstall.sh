@@ -37,6 +37,12 @@ if [ -r "$MODDIR/lib/ad_guard.sh" ]; then
   cs_ad_guard_rollback_all || true
 fi
 
+if [ -r "$MODDIR/lib/cn_push_fix.sh" ]; then
+  # shellcheck source=lib/cn_push_fix.sh
+  . "$MODDIR/lib/cn_push_fix.sh"
+  cs_cn_push_rollback || true
+fi
+
 if [ -d "$CS_STATE_DIR" ]; then
   rm -rf "$CS_STATE_DIR"
 fi

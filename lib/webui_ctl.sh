@@ -28,6 +28,8 @@ MODDIR=${CORESURFACE_MODDIR:-$(dirname -- "$SCRIPT_DIR")}
 . "$MODDIR/lib/ad_guard.sh"
 # shellcheck source=lib/haptic_probe.sh
 . "$MODDIR/lib/haptic_probe.sh"
+# shellcheck source=lib/cn_push_fix.sh
+. "$MODDIR/lib/cn_push_fix.sh"
 
 CS_CONFIG_FILE="$CS_STATE_DIR/config.prop"
 CS_COREFLOW_DIR=${CORESURFACE_COREFLOW_DIR:-/data/adb/modules/cfae_framework}
@@ -120,7 +122,7 @@ cs_module_version() {
       fi
     done < "$MODDIR/module.prop"
   fi
-  printf '%s' "${_cs_mv:-v1.5.2}"
+  printf '%s' "${_cs_mv:-v1.6.0}"
 }
 
 cs_clear_legacy_overrides() {
@@ -155,7 +157,7 @@ cs_cmd_status() {
   # Single-pass pure-POSIX read of state.prop (0 awk forks)
   _cs_wd_status="" _cs_wd_reason="" _cs_pending_keys=""
   _cs_xml_status="" _cs_xml_source="" _cs_xml_tags=""
-  _cs_rro_status="" _cs_rro_staged="" _cs_ad_hosts_st="" _cs_ad_pkgs_st="" _cs_ad_pkgs_n=""
+  _cs_rro_status="" _cs_rro_staged="" _cs_ad_hosts_st="" _cs_ad_pkgs_st="" _cs_ad_pkgs_n="" _cs_cnp_st=""
   if [ -r "$CS_STATE_FILE" ]; then
     while IFS='=' read -r _cs_sk _cs_sv || [ -n "$_cs_sk" ]; do
       case "$_cs_sk" in
@@ -170,6 +172,7 @@ cs_cmd_status() {
         AD_HOSTS_STATUS)  _cs_ad_hosts_st="$_cs_sv" ;;
         AD_PKGS_STATUS)   _cs_ad_pkgs_st="$_cs_sv" ;;
         AD_PKGS_DISABLED) _cs_ad_pkgs_n="$_cs_sv" ;;
+        CN_PUSH_STATUS)   _cs_cnp_st="$_cs_sv" ;;
       esac
     done < "$CS_STATE_FILE"
   fi
@@ -185,7 +188,7 @@ cs_cmd_status() {
   fi
 
   # Single-pass pure-POSIX read of verify.state (0 awk forks)
-  _v_faod="" _v_faud="" _v_fsu="" _v_fbl="" _v_fce="" _v_fan="" _v_fcam="" _v_fleica="" _v_fad="" _v_fhap=""
+  _v_faod="" _v_faud="" _v_fsu="" _v_fbl="" _v_fce="" _v_fan="" _v_fcam="" _v_fleica="" _v_fad="" _v_fhap="" _v_fcnp=""
   _v_adp="" _v_adh=""
   _v_xmlm="" _v_rroa="" _v_rrot="" _v_ptot="" _v_pmat="" _v_fver="" _v_fev="" _v_pct=""
   if [ -r "$CS_VERIFY_FILE" ]; then
@@ -198,6 +201,7 @@ cs_cmd_status() {
         VERIFY_FEAT_LEICA_BRIDGE)   _v_fleica="$_cs_vv" ;;
         VERIFY_FEAT_AD_GUARD)       _v_fad="$_cs_vv" ;;
         VERIFY_FEAT_HAPTIC_PRO)     _v_fhap="$_cs_vv" ;;
+        VERIFY_FEAT_CN_PUSH_FIX)    _v_fcnp="$_cs_vv" ;;
         VERIFY_AD_PKGS_DISABLED)    _v_adp="$_cs_vv" ;;
         VERIFY_AD_HOSTS_STATUS)     _v_adh="$_cs_vv" ;;
         VERIFY_FEAT_BLUR)           _v_fbl="$_cs_vv" ;;
@@ -254,6 +258,7 @@ cs_cmd_status() {
   printf 'cfg_feat_leica_bridge=%s\n' "$CFG_FEAT_LEICA_BRIDGE"
   printf 'cfg_feat_ad_guard=%s\n' "$CFG_FEAT_AD_GUARD"
   printf 'cfg_feat_haptic_pro=%s\n' "$CFG_FEAT_HAPTIC_PRO"
+  printf 'cfg_feat_cn_push_fix=%s\n' "$CFG_FEAT_CN_PUSH_FIX"
   printf 'eff_feat_blur=%s\n' "$EFF_FEAT_BLUR"
   printf 'eff_feat_adv_textures=%s\n' "$EFF_FEAT_ADV_TEXTURES"
   printf 'eff_feat_color_expert=%s\n' "$EFF_FEAT_COLOR_EXPERT"
@@ -265,6 +270,8 @@ cs_cmd_status() {
   printf 'eff_feat_leica_bridge=%s\n' "$EFF_FEAT_LEICA_BRIDGE"
   printf 'eff_feat_ad_guard=%s\n' "$EFF_FEAT_AD_GUARD"
   printf 'eff_feat_haptic_pro=%s\n' "$EFF_FEAT_HAPTIC_PRO"
+  printf 'eff_feat_cn_push_fix=%s\n' "$EFF_FEAT_CN_PUSH_FIX"
+  printf 'cn_push_status=%s\n' "${_cs_cnp_st:-skipped}"
 
   printf 'haptic_probed=%s\n' "$CS_HAPTIC_PROBED"
   printf 'haptic_class=%s\n' "$CS_HAPTIC_CLASS"
@@ -314,6 +321,7 @@ cs_cmd_status() {
   printf 'verify_feat_leica_bridge=%s\n' "$_v_fleica"
   printf 'verify_feat_ad_guard=%s\n' "$_v_fad"
   printf 'verify_feat_haptic_pro=%s\n' "$_v_fhap"
+  printf 'verify_feat_cn_push_fix=%s\n' "$_v_fcnp"
   printf 'verify_feat_blur=%s\n' "$_v_fbl"
   printf 'verify_feat_animations=%s\n' "$_v_fan"
   printf 'verify_feat_color_expert=%s\n' "$_v_fce"
@@ -370,7 +378,7 @@ cs_cmd_set() {
       cs_cmd_tier "$_cs_set_v"
       return $?
       ;;
-    FEAT_AOD_UNLOCK|FEAT_FLAGSHIP_AUDIO|FEAT_FLAGSHIP_SUITE|FEAT_CAMERA_PRO|FEAT_LEICA_BRIDGE|FEAT_AD_GUARD|FEAT_HAPTIC_PRO|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_XML_PATCHER|FEAT_RRO_OVERLAYS|FEAT_VIDEO_DEPTH|FEAT_MULTITASK|FEAT_DISPLAY_HZ|FEAT_COLOR_EXPERT)
+    FEAT_AOD_UNLOCK|FEAT_FLAGSHIP_AUDIO|FEAT_FLAGSHIP_SUITE|FEAT_CAMERA_PRO|FEAT_LEICA_BRIDGE|FEAT_AD_GUARD|FEAT_HAPTIC_PRO|FEAT_CN_PUSH_FIX|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_XML_PATCHER|FEAT_RRO_OVERLAYS|FEAT_VIDEO_DEPTH|FEAT_MULTITASK|FEAT_DISPLAY_HZ|FEAT_COLOR_EXPERT)
       case "$_cs_set_v" in
         auto|1|0) ;;
         *)
@@ -395,6 +403,13 @@ cs_cmd_set() {
     cs_verifier_run || true
     cs_log "WebUI live-synced FEAT_AD_GUARD=${_cs_set_v} (instant apply, no reboot required)."
     printf 'Ad-Guard updated (%s=%s) and applied immediately.\n' "$_cs_set_k" "$_cs_set_v"
+    return 0
+  fi
+  if [ "$_cs_set_k" = "FEAT_CN_PUSH_FIX" ]; then
+    cs_cn_push_sync 1 || true
+    cs_verifier_run || true
+    cs_log "WebUI live-synced FEAT_CN_PUSH_FIX=${_cs_set_v} (instant apply, no reboot required)."
+    printf 'CN Push Fix updated (%s=%s) and applied immediately.\n' "$_cs_set_k" "$_cs_set_v"
     return 0
   fi
   case "$_cs_set_k" in
@@ -434,9 +449,10 @@ cs_cmd_hot_sync() {
   cs_settings_sync_all || true
   cs_ad_hosts_apply || true
   cs_ad_guard_sync_pkgs 1 || true
+  cs_cn_push_sync 1 || true
   cs_os_bug_scan "late" "$MODDIR" || true
   cs_verifier_run || true
-  cs_log "WebUI triggered Computility + Camera + Haptic + RRO + Ad-Guard + settings hot-sync & re-verification."
+  cs_log "WebUI triggered Computility + Camera + Haptic + RRO + Ad-Guard + CN-Push + settings hot-sync & re-verification."
   printf 'Hot-Sync & re-verification completed without reboot.\n'
 }
 
@@ -509,12 +525,13 @@ cs_cmd_diag_report() {
     "$(cs_verify_get VERIFY_RRO_TOTAL)" "$_dr_rro_note" \
     "$(cs_verify_get VERIFY_FEAT_COLOR_EXPERT)" \
     "$(cs_verify_get VERIFY_FEAT_AOD_UNLOCK)"
-  printf 'Flagship Porting: Audio & Speaker=%s | Porting Suite=%s | System Ad-Guard=%s (pkgs=%s, hosts=%s)\n' \
+  printf 'Flagship Porting: Audio & Speaker=%s | Porting Suite=%s | System Ad-Guard=%s (pkgs=%s, hosts=%s) | CN Push Fix=%s\n' \
     "$(cs_verify_get VERIFY_FEAT_FLAGSHIP_AUDIO)" \
     "$(cs_verify_get VERIFY_FEAT_FLAGSHIP_SUITE)" \
     "$(cs_verify_get VERIFY_FEAT_AD_GUARD)" \
     "$(cs_verify_get VERIFY_AD_PKGS_DISABLED)" \
-    "$(cs_verify_get VERIFY_AD_HOSTS_STATUS)"
+    "$(cs_verify_get VERIFY_AD_HOSTS_STATUS)" \
+    "$(cs_verify_get VERIFY_FEAT_CN_PUSH_FIX)"
   printf 'Haptic Engine: status=%s | Class=%s | Motor=%s | Amp=%s Prim=%s RichTap=%s\n' \
     "$(cs_verify_get VERIFY_FEAT_HAPTIC_PRO)" \
     "$(cs_haptic_class_label)" "${CS_HAPTIC_STOCK_MOTOR:-unknown}" \
@@ -552,6 +569,70 @@ cs_cmd_export_diag() {
   printf 'Diagnostic exported to %s\n' "$_ed_out"
 }
 
+cs_cmd_export_config() {
+  cs_ensure_config || return 1
+  _ec_out=${1:-${CORESURFACE_CONFIG_BACKUP_PATH:-/sdcard/Download/coresurface-config.prop}}
+  _ec_dir=$(dirname -- "$_ec_out")
+  mkdir -p "$_ec_dir" 2>/dev/null || {
+    printf 'Failed to create backup directory: %s\n' "$_ec_dir" >&2
+    return 1
+  }
+  cp -f "$CS_CONFIG_FILE" "$_ec_out" 2>/dev/null || {
+    printf 'Failed to backup config to %s\n' "$_ec_out" >&2
+    return 1
+  }
+  chmod 0644 "$_ec_out" 2>/dev/null || true
+  cs_log "WebUI backed up config.prop to ${_ec_out}."
+  printf 'Config backed up to %s\n' "$_ec_out"
+}
+
+cs_cmd_import_config() {
+  cs_ensure_config || return 1
+  _ic_in=${1:-${CORESURFACE_CONFIG_BACKUP_PATH:-/sdcard/Download/coresurface-config.prop}}
+  if [ ! -r "$_ic_in" ]; then
+    printf 'Backup file not found: %s\n' "$_ic_in" >&2
+    return 1
+  fi
+
+  _ic_count=0
+  while IFS='=' read -r _ic_k _ic_v || [ -n "$_ic_k" ]; do
+    _ic_k=$(printf '%s' "$_ic_k" | tr -d '\r')
+    _ic_v=$(printf '%s' "$_ic_v" | tr -d '\r')
+    case "$_ic_k" in
+      CS_TIER_MODE)
+        case "$_ic_v" in
+          auto|low|balanced_pro|flagship)
+            cs_write_config_key "$_ic_k" "$_ic_v"
+            _ic_count=$((_ic_count + 1))
+            ;;
+        esac
+        ;;
+      FEAT_AOD_UNLOCK|FEAT_FLAGSHIP_AUDIO|FEAT_FLAGSHIP_SUITE|FEAT_CAMERA_PRO|FEAT_LEICA_BRIDGE|FEAT_AD_GUARD|FEAT_HAPTIC_PRO|FEAT_CN_PUSH_FIX|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_XML_PATCHER|FEAT_RRO_OVERLAYS|FEAT_VIDEO_DEPTH|FEAT_MULTITASK|FEAT_DISPLAY_HZ|FEAT_COLOR_EXPERT)
+        case "$_ic_v" in
+          auto|0|1)
+            cs_write_config_key "$_ic_k" "$_ic_v"
+            _ic_count=$((_ic_count + 1))
+            ;;
+        esac
+        ;;
+    esac
+  done < "$_ic_in"
+
+  if [ "$_ic_count" -eq 0 ]; then
+    printf 'No valid CoreSurface settings found in %s\n' "$_ic_in" >&2
+    return 1
+  fi
+
+  cs_sync_rro_for_next_boot || true
+  cs_ad_hosts_apply || true
+  cs_ad_guard_sync_pkgs 1 || true
+  cs_cn_push_sync 1 || true
+  cs_verifier_run || true
+  cs_add_pending_key "CS_TIER_MODE"
+  cs_log "WebUI imported ${_ic_count} setting(s) from ${_ic_in}."
+  printf 'Restored %s setting(s) from %s. Reboot once to apply early-boot changes.\n' "$_ic_count" "$_ic_in"
+}
+
 cs_cmd_reset_safemode() {
   cs_watchdog_init_dir || return 1
   rm -f "$MODDIR/disable"
@@ -573,9 +654,11 @@ case "${1:-}" in
   camera-rollback) cs_ctl_lock && cs_cmd_camera_rollback ;;
   diag-report)     cs_cmd_diag_report ;;
   export-diag)     cs_cmd_export_diag "${2:-}" ;;
+  export-config)   cs_ctl_lock && cs_cmd_export_config "${2:-}" ;;
+  import-config)   cs_ctl_lock && cs_cmd_import_config "${2:-}" ;;
   reset-safemode)  cs_ctl_lock && cs_cmd_reset_safemode ;;
   *)
-    printf 'Usage: %s {status|tier <auto|low|balanced_pro|flagship>|set <KEY> <VALUE>|preset <...>|hot-sync|camera-health|camera-rollback|diag-report|export-diag [path]|reset-safemode}\n' "$0" >&2
+    printf 'Usage: %s {status|tier <auto|low|balanced_pro|flagship>|set <KEY> <VALUE>|preset <...>|hot-sync|camera-health|camera-rollback|diag-report|export-diag [path]|export-config [path]|import-config [path]|reset-safemode}\n' "$0" >&2
     exit 1
     ;;
 esac

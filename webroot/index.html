@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>CoreSurface v1.5.2</title>
+  <title>CoreSurface v1.6.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
         <div>
           <span class="eyebrow">MYSTIVARA ECOSYSTEM</span>
           <h1>CoreSurface</h1>
-          <p class="subtitle">v1.5.2 · Standalone HyperOS 3/4 Flagship Experience</p>
+          <p class="subtitle">v1.6.0 · Standalone HyperOS 3/4 Flagship Experience</p>
         </div>
         <button id="btn-refresh" class="btn-icon" type="button" aria-label="Refresh status" title="Refresh status">↻</button>
       </div>
@@ -138,6 +138,20 @@
         <div class="feat-card">
           <div class="feat-head">
             <div class="feat-title-wrap">
+              <h3>CN ROM Real-Time Push Fix</h3>
+              <span id="verify-FEAT_CN_PUSH_FIX" class="v-pill v-neutral">-</span>
+            </div>
+            <p id="cn-push-desc" class="feat-desc">Deep-Sleep-safe real-time FCM notifications on China ROMs: protects GMS from MILLET/Greezer quick-freeze &amp; DeviceIdle while keeping Doze/Deep Sleep intact. Auto-skips Global/ID ROM.</p>
+          </div>
+          <div class="seg-group" data-key="FEAT_CN_PUSH_FIX" role="group" aria-label="CN ROM Real-Time Push Fix">
+            <button type="button" data-val="1">ON</button>
+            <button type="button" data-val="0">OFF</button>
+          </div>
+        </div>
+
+        <div class="feat-card feat-leica">
+          <div class="feat-head">
+            <div class="feat-title-wrap">
               <h3>Flagship Haptic Engine</h3>
               <span id="verify-FEAT_HAPTIC_PRO" class="v-pill v-neutral">-</span>
             </div>
@@ -147,6 +161,13 @@
             <button type="button" data-val="1">ON</button>
             <button type="button" data-val="0">OFF</button>
           </div>
+
+          <details class="cam-inspector">
+            <summary>Haptic Hardware Inspector</summary>
+            <div id="haptic-inspector-list" class="kv-list kv-list-compact">
+              <div class="kv-row"><span>Haptic Probe</span><strong>Loading…</strong></div>
+            </div>
+          </details>
         </div>
 
         <div class="feat-card">
@@ -198,6 +219,8 @@
       <div class="card-head card-head-wrap">
         <h2>System Summary</h2>
         <div class="diag-btn-group">
+          <button id="btn-export-config" class="btn btn-ghost" type="button">Backup Config</button>
+          <button id="btn-import-config" class="btn btn-ghost" type="button">Restore Config</button>
           <button id="btn-save-diag" class="btn btn-ghost" type="button">Export File</button>
           <button id="btn-export-diag" class="btn btn-ghost" type="button">Copy Report</button>
         </div>
@@ -216,7 +239,7 @@
 
     <footer class="footer">
       <span id="toast-msg" class="toast-msg" aria-live="polite"></span>
-      <p class="footer-note">CoreSurface v1.5.2 · Mystivara Ecosystem</p>
+      <p class="footer-note">CoreSurface v1.6.0 · Mystivara Ecosystem</p>
     </footer>
   </main>
 

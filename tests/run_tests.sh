@@ -750,7 +750,7 @@ assert_file_contains "$SB_SETTINGS_DB" "global|disable_window_blurs=0" "hot-sync
 _diag=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" diag-report)
 printf '%s\n' "$_diag" > "$SB/diag.txt"
-assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.5.2 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.5.2 header"
+assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.6.0 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.6.0 header"
 assert_file_contains "$SB/diag.txt" "Custom Color Expert:" "diag-report includes Custom Color Expert status"
 assert_file_contains "$SB/diag.txt" "AOD Unlock:" "diag-report includes AOD Unlock status"
 
@@ -1047,8 +1047,8 @@ run_service
 _act_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
   CORESURFACE_MEMINFO="$SB_MEMINFO" sh "$SB_MOD/action.sh")
 printf '%s\n' "$_act_out" > "$SB/action.out"
-assert_file_contains "$SB/action.out" "CoreSurface v1.5.2 - Live Sync & Diagnostics" "action.sh prints live sync banner"
-assert_file_contains "$SB/action.out" "=== CoreSurface v1.5.2 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
+assert_file_contains "$SB/action.out" "CoreSurface v1.6.0 - Live Sync & Diagnostics" "action.sh prints live sync banner"
+assert_file_contains "$SB/action.out" "=== CoreSurface v1.6.0 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
 
 # Test uninstall.sh cleanly removes state directory
 PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
@@ -1310,16 +1310,16 @@ assert_file_contains "$SB_PROPS_LOG" "ro.launcher.blur.appLaunch=1" "Native flag
 assert_file_contains "$SB_PROPS_LOG" "persist.sys.multi_task.mask_blur_enable=true" "Native flagship GPU retains Recents mask blur"
 
 # ---------------------------------------------------------------------------
-printf '=== Test 23: v1.5.2 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
+printf '=== Test 23: v1.6.0 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
 setup_sandbox "t23_v140_english_and_binder_cb"
 write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
 write_mock_meminfo "7500000"
 write_sample_xml "$SB_XML_DIR1/kunzite.xml"
 
-assert_file_contains "$REPO_ROOT/module.prop" "version=v1.5.2" "module.prop is at v1.5.2"
-assert_file_contains "$REPO_ROOT/module.prop" "versionCode=152" "module.prop is at versionCode=152"
+assert_file_contains "$REPO_ROOT/module.prop" "version=v1.6.0" "module.prop is at v1.6.0"
+assert_file_contains "$REPO_ROOT/module.prop" "versionCode=160" "module.prop is at versionCode=160"
 assert_file_contains "$REPO_ROOT/webroot/index.html" '<html lang="en">' "WebUI declares English locale (lang=en)"
-assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.5.2' "WebUI displays v1.5.2 badge"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.6.0' "WebUI displays v1.6.0 badge"
 assert_file_contains "$REPO_ROOT/customize.sh" 'SELECT CORESURFACE TIER MODE' "Volume-key installer prompts are in English"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'window_animation_scale' "CoreSurface never touches Developer Options window_animation_scale"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'transition_animation_scale' "CoreSurface never touches Developer Options transition_animation_scale"
@@ -1497,7 +1497,7 @@ _t26_diag_out="$SB/exports/coresurface-diag.txt"
 _t26_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" export-diag "$_t26_diag_out")
 assert_eq "$_t26_out" "Diagnostic exported to $_t26_diag_out" "webui_ctl export-diag reports exported file path"
-assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.5.2 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.5.2 report header"
+assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.6.0 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.6.0 report header"
 assert_file_contains "$_t26_diag_out" "Camera Engine:" "Exported diagnostic file includes Camera Engine telemetry"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Camera Pro Engine" "WebUI displays Camera Pro Engine toggle card"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Leica Camera Bridge" "WebUI displays Leica Camera Bridge card"
@@ -2314,6 +2314,110 @@ assert_file_contains "$SB_PROPS_DB" "persist.sys.device.freeform_hwui_shadow_sup
 CORESURFACE_VENDOR_DIR="$SB/vendor_empty" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" run_service
 assert_file_contains "$SB_STATE/haptic_caps.prop" "HAPTIC_HAS_PRIMITIVES=0" "Strict Android 17 parser ignores VibrationHistory CLICK when supportedPrimitives=[]"
 assert_file_contains "$SB_STATE/haptic_caps.prop" "HAPTIC_CLASS=erm" "Android 17 Legacy HAL VibratorManager classifies accurately as erm"
+
+# ---------------------------------------------------------------------------
+printf '=== Test 34: CN ROM Real-Time FCM Push Fix (Deep-Sleep Safe) & WebUI Config Backup/Restore ===\n'
+# 34a: HyperOS 4 China ROM (CNXM) with GMS -> protects MILLET_NO_RESTRICT_APP (preserving existing user apps),
+#      disables Greezer GMS limiter, adds DeviceIdle whitelist, NEVER disables Doze or PowerKeeper.
+setup_sandbox "t34a_cn_push"
+write_mock_getprop "OS4.0" "" "37" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.miui.region=CN
+ro.build.version.incremental=4.0.2.0.XPQCNXM.D02
+ro.build.fingerprint=Xiaomi/kunzite/kunzite:17/XPQ/4.0.2.0:user/release-keys
+EOF
+printf 'system|MILLET_NO_RESTRICT_APP=com.whatsapp\n' > "$SB_SETTINGS_DB"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4437\n'
+EOF
+cat > "$SB_BIN/pm" <<EOF
+#!/bin/sh
+if [ "\$1" = "path" ] && { [ "\$2" = "com.google.android.gms" ] || [ "\$2" = "com.google.android.gsf" ]; }; then
+  printf 'package:/product/priv-app/%s/base.apk\n' "\$2"
+  exit 0
+fi
+exit 1
+EOF
+cat > "$SB_BIN/dumpsys" <<EOF
+#!/bin/sh
+printf 'DUMPSYS:%s\n' "\$*" >> "$SB/dumpsys.log"
+if [ "\$1" = "greezer" ] && [ "\$2" = "IM" ] && [ "\$3" = "GMS" ]; then
+  printf 'OK\n'
+  exit 0
+fi
+if [ "\$1" = "deviceidle" ] && [ "\$2" = "whitelist" ]; then
+  if [ -n "\${3:-}" ]; then
+    printf 'Added/Removed: %s\n' "\$3"
+  else
+    printf 'system,com.android.vending,10001\n'
+  fi
+  exit 0
+fi
+exit 1
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/pm" "$SB_BIN/dumpsys"
+
+run_post_fs_data
+run_service
+assert_file_contains "$SB_SETTINGS_DB" "system|MILLET_NO_RESTRICT_APP=com.whatsapp,com.google.android.gms,com.google.android.gsf" "CN Push Fix preserves com.whatsapp and appends GMS/GSF to MILLET_NO_RESTRICT_APP"
+assert_file_contains "$SB/dumpsys.log" "DUMPSYS:greezer IM GMS disable" "CN Push Fix disables Greezer explicit GMS quick-freeze limiter"
+assert_file_contains "$SB/dumpsys.log" "DUMPSYS:deviceidle whitelist +com.google.android.gms" "CN Push Fix adds GMS to native Android DeviceIdle whitelist"
+assert_file_not_contains "$SB/dumpsys.log" "deviceidle disable" "CN Push Fix NEVER disables Android Doze / Deep Sleep"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=verified_active" "Verifier marks CN Push Fix as verified_active on CN ROM"
+
+# 34b: Instant live toggle OFF rolls back ONLY CoreSurface-added GMS/GSF entries while preserving com.whatsapp
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_CN_PUSH_FIX 0 >/dev/null
+assert_file_contains "$SB_SETTINGS_DB" "system|MILLET_NO_RESTRICT_APP=com.whatsapp" "CN Push rollback restores MILLET_NO_RESTRICT_APP to user's com.whatsapp"
+assert_file_not_contains "$SB_SETTINGS_DB" "com.google.android.gms" "CN Push rollback removes com.google.android.gms cleanly"
+assert_file_contains "$SB/dumpsys.log" "DUMPSYS:greezer IM GMS enable" "CN Push rollback re-enables Greezer GMS limiter"
+assert_file_contains "$SB/dumpsys.log" "DUMPSYS:deviceidle whitelist -com.google.android.gms" "CN Push rollback removes GMS from DeviceIdle whitelist"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=disabled" "Verifier updates FEAT_CN_PUSH_FIX to disabled immediately"
+
+# 34c: Global / Indonesia ROM (IDXM) auto-skips cleanly with 0 Greezer/MILLET writes
+setup_sandbox "t34c_global_skip"
+write_mock_getprop "OS4.0" "" "37" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.miui.region=ID
+ro.build.version.incremental=4.0.2.0.XPQIDXM
+EOF
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4437\n'
+EOF
+chmod +x "$SB_BIN/pidof"
+run_post_fs_data
+run_service
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=native_global" "Global/ID ROM skips CN Push Fix cleanly as native_global"
+assert_file_not_contains "$SB_SETTINGS_DB" "MILLET_NO_RESTRICT_APP" "Global/ID ROM never writes MILLET_NO_RESTRICT_APP"
+
+# 34d: 1-Tap Config Backup & Restore (with strict key/value validation)
+_t34_bak="$SB/backup/coresurface-config.prop"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_AOD_UNLOCK 0 >/dev/null
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  sh "$SB_MOD/lib/webui_ctl.sh" export-config "$_t34_bak" >/dev/null
+assert_file_contains "$_t34_bak" "FEAT_AOD_UNLOCK=0" "export-config backs up custom user toggles"
+printf 'EVIL_INJECT=rm -rf /\nFEAT_FLAGSHIP_AUDIO=0\n' >> "$_t34_bak"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_AOD_UNLOCK 1 >/dev/null
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  sh "$SB_MOD/lib/webui_ctl.sh" import-config "$_t34_bak" >/dev/null
+assert_file_contains "$SB_STATE/config.prop" "FEAT_AOD_UNLOCK=0" "import-config restores FEAT_AOD_UNLOCK=0"
+assert_file_contains "$SB_STATE/config.prop" "FEAT_FLAGSHIP_AUDIO=0" "import-config restores FEAT_FLAGSHIP_AUDIO=0"
+assert_file_not_contains "$SB_STATE/config.prop" "EVIL_INJECT" "import-config rejects unknown/unwhitelisted keys"
+
+# 34e: WebUI & Packager checks
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'data-key="FEAT_CN_PUSH_FIX"' "WebUI exposes CN ROM Real-Time Push Fix card"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'id="haptic-inspector-list"' "WebUI exposes collapsible Haptic Hardware Inspector"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'id="btn-export-config"' "WebUI exposes Backup Config button"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'id="btn-import-config"' "WebUI exposes Restore Config button"
+# shellcheck disable=SC2016
+assert_file_contains "$REPO_ROOT/scripts/package.sh" '"$STAGE_DIR/lib/cn_push_fix.sh"' "package.sh marks lib/cn_push_fix.sh executable"
+assert_file_contains "$REPO_ROOT/scripts/package.sh" '"lib/cn_push_fix.sh"' "package.sh verifies lib/cn_push_fix.sh inside release ZIP"
 
 # ---------------------------------------------------------------------------
 printf '\nResults: %s passed, %s failed\n' "$PASS_COUNT" "$FAIL_COUNT"

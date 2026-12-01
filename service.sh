@@ -29,6 +29,8 @@ MODDIR=${CORESURFACE_MODDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
 . "$MODDIR/lib/ad_guard.sh"
 # shellcheck source=lib/haptic_probe.sh
 . "$MODDIR/lib/haptic_probe.sh"
+# shellcheck source=lib/cn_push_fix.sh
+. "$MODDIR/lib/cn_push_fix.sh"
 
 CS_CONFIG_FILE="$CS_STATE_DIR/config.prop"
 
@@ -103,6 +105,7 @@ case "$_cs_cur_status" in
     done
     cs_settings_rollback_all || true
     cs_ad_guard_rollback_all || true
+    cs_cn_push_rollback || true
     exit 0
     ;;
 esac
@@ -125,6 +128,7 @@ if cs_watchdog_monitor_systemui; then
   cs_rro_enable_staged || true
   cs_settings_sync_all || true
   cs_ad_guard_sync_pkgs 0 || true
+  cs_cn_push_sync 0 || true
   cs_os_bug_scan "late" "$MODDIR" || true
   cs_verifier_run || true
 fi
