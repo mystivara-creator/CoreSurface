@@ -391,6 +391,9 @@ cs_verifier_run() {
   if [ -z "${CS_CAM_PROBED:-}" ] && command -v cs_camera_load_caps >/dev/null 2>&1; then
     cs_camera_load_caps
   fi
+  if [ -z "${CS_HAPTIC_PROBED:-}" ] && command -v cs_haptic_load_caps >/dev/null 2>&1; then
+    cs_haptic_load_caps
+  fi
 
   CS_V_PROPS_TOTAL=0
   CS_V_PROPS_MATCHED=0
@@ -501,13 +504,31 @@ cs_verifier_run() {
     fi
   fi
 
+  # Honest Flagship Haptic Engine verification (Hardware-Verified Fail-Closed)
+  _cs_v_haptic="skipped"
+  if [ "${CFG_FEAT_HAPTIC_PRO:-auto}" = "0" ]; then
+    _cs_v_haptic="disabled"
+  elif [ "${CS_EFF_TIER:-low}" = "motion_only" ]; then
+    _cs_v_haptic="native_passthrough"
+  elif [ "${EFF_FEAT_HAPTIC_PRO:-0}" = "1" ]; then
+    case "${CS_HAPTIC_CLASS:-erm}" in
+      xlinear_richtap|xlinear|zlinear)
+        cs_verify_feature "FEAT_HAPTIC_PRO" "${CFG_FEAT_HAPTIC_PRO:-auto}" "${EFF_FEAT_HAPTIC_PRO:-0}"
+        _cs_v_haptic=$CS_VF_RESULT
+        ;;
+      *)
+        _cs_v_haptic="hardware_limited"
+        ;;
+    esac
+  fi
+
   rm -f "${CS_V_SNAP_FILE:-}" 2>/dev/null || true
 
   for _cs_s in \
     "$_cs_v_blur" "$_cs_v_anim" "$CS_V_XML_FEAT" "$CS_V_RRO_FEAT" \
     "$CS_V_VIDEO_DEPTH" "$_cs_v_multi" "$_cs_v_hz" \
     "$_cs_v_color" "$_cs_v_aod" "$_cs_v_audio" "$_cs_v_suite" \
-    "$_cs_v_cam_pro" "$_cs_v_ad"
+    "$_cs_v_cam_pro" "$_cs_v_ad" "$_cs_v_haptic"
   do
     cs_score_tally "$_cs_s"
   done
@@ -532,6 +553,7 @@ cs_verifier_run() {
   cs_verify_set "VERIFY_FEAT_CAMERA_PRO" "$_cs_v_cam_pro"
   cs_verify_set "VERIFY_FEAT_LEICA_BRIDGE" "$_cs_v_leica"
   cs_verify_set "VERIFY_FEAT_AD_GUARD" "$_cs_v_ad"
+  cs_verify_set "VERIFY_FEAT_HAPTIC_PRO" "$_cs_v_haptic"
   cs_verify_set "VERIFY_AD_PKGS_DISABLED" "$_cs_ad_pkgs_n"
   cs_verify_set "VERIFY_AD_HOSTS_STATUS" "${_cs_ad_hosts_live:-skipped}"
 
@@ -554,6 +576,6 @@ cs_verifier_run() {
   fi
   _cs_rro_note=""
   [ -n "$CS_V_RRO_INACTIVE" ] && _cs_rro_note=" inactive=[${CS_V_RRO_INACTIVE}]"
-  cs_log "Verifier: score=${_cs_compat_pct}% (${CS_V_FEAT_VERIFIED}/${CS_V_FEAT_EVALUATED}), tier=${CS_EFF_TIER:-low}, props=${CS_V_PROPS_MATCHED}/${CS_V_PROPS_TOTAL}${_cs_ov_note}, xml=${CS_V_XML_MOUNT}, rro=${CS_V_RRO_ACTIVE}/${CS_V_RRO_TOTAL}${_cs_rro_note}, ad=${_cs_v_ad}(pkgs=${_cs_ad_pkgs_n},hosts=${_cs_ad_hosts_live:-skipped})."
+  cs_log "Verifier: score=${_cs_compat_pct}% (${CS_V_FEAT_VERIFIED}/${CS_V_FEAT_EVALUATED}), tier=${CS_EFF_TIER:-low}, props=${CS_V_PROPS_MATCHED}/${CS_V_PROPS_TOTAL}${_cs_ov_note}, xml=${CS_V_XML_MOUNT}, rro=${CS_V_RRO_ACTIVE}/${CS_V_RRO_TOTAL}${_cs_rro_note}, ad=${_cs_v_ad}(pkgs=${_cs_ad_pkgs_n},hosts=${_cs_ad_hosts_live:-skipped}), haptic=${_cs_v_haptic}(${CS_HAPTIC_CLASS:-erm})."
   return 0
 }

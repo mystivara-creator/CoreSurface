@@ -67,6 +67,7 @@ chmod 0755 \
   "$STAGE_DIR/lib/os_bug_logic.sh" \
   "$STAGE_DIR/lib/camera_probe.sh" \
   "$STAGE_DIR/lib/ad_guard.sh" \
+  "$STAGE_DIR/lib/haptic_probe.sh" \
   "$STAGE_DIR/lib/webui_ctl.sh"
 
 (
@@ -92,6 +93,7 @@ for req in \
   "uninstall.sh" \
   "lib/camera_probe.sh" \
   "lib/ad_guard.sh" \
+  "lib/haptic_probe.sh" \
   "overlays/CoreSurfaceSystemUI.apk" \
   "overlays/CoreSurfaceSystemUILiteBlur.apk" \
   "overlays/CoreSurfaceThemeManager.apk" \

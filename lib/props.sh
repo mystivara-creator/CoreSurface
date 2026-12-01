@@ -291,6 +291,28 @@ cs_reassert_computility_props() {
     cs_set_prop_mem_only "persist.sys.camera.parallel_process" "true"
   fi
 
+  # 2b. Re-assert hardware-verified Flagship Haptic Engine props (never spoof ERM/Z-axis)
+  if [ "${EFF_FEAT_HAPTIC_PRO:-0}" = "1" ] && [ "${CS_EFF_TIER:-low}" != "motion_only" ]; then
+    case "${CS_HAPTIC_CLASS:-erm}" in
+      xlinear_richtap|xlinear|zlinear)
+        cs_set_prop_mem_only "sys.haptic.infinitelevel" "true"
+        cs_set_prop_mem_only "sys.haptic.dynamiceffect" "true"
+        if [ "${CS_HAPTIC_CLASS:-erm}" = "xlinear_richtap" ] && [ "${CS_HAPTIC_HAS_RICHTAP_HAL:-0}" = "1" ]; then
+          cs_set_prop_mem_only "sys.haptic.dynamiceffect.richtap" "true"
+        fi
+        if [ "${CS_ROM_FAMILY:-}" = "hyperos" ]; then
+          _cs_rhv_maj=0
+          if command -v cs_haptic_ver_major >/dev/null 2>&1; then
+            _cs_rhv_maj=$(cs_haptic_ver_major "${CS_HAPTIC_STOCK_VER:-}")
+          fi
+          if [ "$_cs_rhv_maj" -lt 2 ]; then
+            cs_set_prop_mem_only "sys.haptic.version" "2.0"
+          fi
+        fi
+        ;;
+    esac
+  fi
+
   # 3. Re-assert active Animation & Computility V1/V2 persist.sys.* contract
   [ "${EFF_FEAT_ANIMATIONS:-0}" = "1" ] || return 0
   cs_set_prop_mem_only "persist.sys.launch_response_optimization.enable" "true"
@@ -493,6 +515,41 @@ cs_apply_feat_camera_pro() {
   fi
 }
 
+cs_apply_feat_haptic() {
+  [ "${EFF_FEAT_HAPTIC_PRO:-0}" = "1" ] || return 0
+  # Native Flagship Passthrough already ships factory flagship haptic calibration
+  [ "${CS_EFF_TIER:-low}" = "motion_only" ] && return 0
+
+  # Hardware-Verified Fail-Closed Haptic Engine:
+  # - ERM / No Motor: 0 props applied (prevents broken/buzzy vibration on rotary motors)
+  # - Z-Axis / X-Axis Linear: unlocks continuous Haptic Level slider (infinitelevel),
+  #   HyperOS Dynamic Haptic Effects (dynamiceffect), and Haptic V2.0 (HyperOS only, Never-Downgrade)
+  # - X-Axis Linear + RichTap HAL: also enables RichTap HD Dynamic Effects
+  # - NEVER spoofs sys.haptic.motor, NEVER overwrites vendor waveform slot tables,
+  #   and NEVER forces Android Settings haptic_feedback_enabled (Unlock-Only Policy).
+  case "${CS_HAPTIC_CLASS:-erm}" in
+    xlinear_richtap|xlinear|zlinear)
+      cs_set_prop "FEAT_HAPTIC_PRO" "sys.haptic.infinitelevel" "true"
+      cs_set_prop "FEAT_HAPTIC_PRO" "sys.haptic.dynamiceffect" "true"
+      if [ "${CS_HAPTIC_CLASS:-erm}" = "xlinear_richtap" ] && [ "${CS_HAPTIC_HAS_RICHTAP_HAL:-0}" = "1" ]; then
+        cs_set_prop "FEAT_HAPTIC_PRO" "sys.haptic.dynamiceffect.richtap" "true"
+      fi
+      if [ "${CS_ROM_FAMILY:-}" = "hyperos" ]; then
+        _cs_hv_maj=0
+        if command -v cs_haptic_ver_major >/dev/null 2>&1; then
+          _cs_hv_maj=$(cs_haptic_ver_major "${CS_HAPTIC_STOCK_VER:-}")
+        fi
+        if [ "$_cs_hv_maj" -lt 2 ]; then
+          cs_set_prop "FEAT_HAPTIC_PRO" "sys.haptic.version" "2.0"
+        fi
+      fi
+      ;;
+    *)
+      cs_log "Haptic Engine: fail-closed skip (class=${CS_HAPTIC_CLASS:-erm}, motor=${CS_HAPTIC_STOCK_MOTOR:-unknown})."
+      ;;
+  esac
+}
+
 cs_apply_all_props() {
   _cs_ap_moddir=${1:-}
   cs_watchdog_init_dir || return 1
@@ -518,9 +575,10 @@ cs_apply_all_props() {
   cs_apply_feat_flagship_audio
   cs_apply_feat_flagship_suite
   cs_apply_feat_camera_pro
+  cs_apply_feat_haptic
 
   _cs_count=$(wc -l < "$CS_PROPS_AUDIT_FILE" 2>/dev/null | tr -d ' \t\r\n')
   cs_state_set "APPLIED_PROPS_COUNT" "${_cs_count:-0}"
-  cs_log "Applied ${_cs_count:-0} verified non-persistent props (tier=${CS_EFF_TIER:-low}, blur=${EFF_FEAT_BLUR}, advtex=${EFF_FEAT_ADV_TEXTURES:-0}, anim=${EFF_FEAT_ANIMATIONS}, multitask=${EFF_FEAT_MULTITASK}, hz=${EFF_FEAT_DISPLAY_HZ}, audio=${EFF_FEAT_FLAGSHIP_AUDIO:-0}, suite=${EFF_FEAT_FLAGSHIP_SUITE:-0}, cam=${EFF_FEAT_CAMERA_PRO:-0})."
+  cs_log "Applied ${_cs_count:-0} verified non-persistent props (tier=${CS_EFF_TIER:-low}, blur=${EFF_FEAT_BLUR}, advtex=${EFF_FEAT_ADV_TEXTURES:-0}, anim=${EFF_FEAT_ANIMATIONS}, multitask=${EFF_FEAT_MULTITASK}, hz=${EFF_FEAT_DISPLAY_HZ}, audio=${EFF_FEAT_FLAGSHIP_AUDIO:-0}, suite=${EFF_FEAT_FLAGSHIP_SUITE:-0}, cam=${EFF_FEAT_CAMERA_PRO:-0}, haptic=${EFF_FEAT_HAPTIC_PRO:-0}/${CS_HAPTIC_CLASS:-erm})."
   return 0
 }

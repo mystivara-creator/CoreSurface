@@ -750,7 +750,7 @@ assert_file_contains "$SB_SETTINGS_DB" "global|disable_window_blurs=0" "hot-sync
 _diag=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" diag-report)
 printf '%s\n' "$_diag" > "$SB/diag.txt"
-assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.5.1 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.5.1 header"
+assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.5.2 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.5.2 header"
 assert_file_contains "$SB/diag.txt" "Custom Color Expert:" "diag-report includes Custom Color Expert status"
 assert_file_contains "$SB/diag.txt" "AOD Unlock:" "diag-report includes AOD Unlock status"
 
@@ -1047,8 +1047,8 @@ run_service
 _act_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
   CORESURFACE_MEMINFO="$SB_MEMINFO" sh "$SB_MOD/action.sh")
 printf '%s\n' "$_act_out" > "$SB/action.out"
-assert_file_contains "$SB/action.out" "CoreSurface v1.5.1 - Live Sync & Diagnostics" "action.sh prints live sync banner"
-assert_file_contains "$SB/action.out" "=== CoreSurface v1.5.1 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
+assert_file_contains "$SB/action.out" "CoreSurface v1.5.2 - Live Sync & Diagnostics" "action.sh prints live sync banner"
+assert_file_contains "$SB/action.out" "=== CoreSurface v1.5.2 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
 
 # Test uninstall.sh cleanly removes state directory
 PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
@@ -1310,16 +1310,16 @@ assert_file_contains "$SB_PROPS_LOG" "ro.launcher.blur.appLaunch=1" "Native flag
 assert_file_contains "$SB_PROPS_LOG" "persist.sys.multi_task.mask_blur_enable=true" "Native flagship GPU retains Recents mask blur"
 
 # ---------------------------------------------------------------------------
-printf '=== Test 23: v1.5.1 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
+printf '=== Test 23: v1.5.2 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
 setup_sandbox "t23_v140_english_and_binder_cb"
 write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
 write_mock_meminfo "7500000"
 write_sample_xml "$SB_XML_DIR1/kunzite.xml"
 
-assert_file_contains "$REPO_ROOT/module.prop" "version=v1.5.1" "module.prop is at v1.5.1"
-assert_file_contains "$REPO_ROOT/module.prop" "versionCode=151" "module.prop is at versionCode=151"
+assert_file_contains "$REPO_ROOT/module.prop" "version=v1.5.2" "module.prop is at v1.5.2"
+assert_file_contains "$REPO_ROOT/module.prop" "versionCode=152" "module.prop is at versionCode=152"
 assert_file_contains "$REPO_ROOT/webroot/index.html" '<html lang="en">' "WebUI declares English locale (lang=en)"
-assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.5.1' "WebUI displays v1.5.1 badge"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.5.2' "WebUI displays v1.5.2 badge"
 assert_file_contains "$REPO_ROOT/customize.sh" 'SELECT CORESURFACE TIER MODE' "Volume-key installer prompts are in English"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'window_animation_scale' "CoreSurface never touches Developer Options window_animation_scale"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'transition_animation_scale' "CoreSurface never touches Developer Options transition_animation_scale"
@@ -1497,7 +1497,7 @@ _t26_diag_out="$SB/exports/coresurface-diag.txt"
 _t26_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" export-diag "$_t26_diag_out")
 assert_eq "$_t26_out" "Diagnostic exported to $_t26_diag_out" "webui_ctl export-diag reports exported file path"
-assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.5.1 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.5.1 report header"
+assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.5.2 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.5.2 report header"
 assert_file_contains "$_t26_diag_out" "Camera Engine:" "Exported diagnostic file includes Camera Engine telemetry"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Camera Pro Engine" "WebUI displays Camera Pro Engine toggle card"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Leica Camera Bridge" "WebUI displays Leica Camera Bridge card"
@@ -2169,6 +2169,110 @@ PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_
 assert_file_contains "$SB_SETTINGS_DB" "secure|doze_always_on=0" "Upgrade rollback restores user's original secure/doze_always_on=0"
 assert_file_contains "$SB_SETTINGS_DB" "secure|aod_mode_time=1" "Upgrade rollback restores user's original secure/aod_mode_time=1"
 assert_file_contains "$SB_SETTINGS_DB" "system|miui_refresh_rate_adaptive=0" "Upgrade rollback restores user's original system/miui_refresh_rate_adaptive=0"
+
+# ---------------------------------------------------------------------------
+printf '=== Test 33: Hardware-Verified Flagship Haptic Engine (X-Axis+RichTap, Z-Axis, ERM Fail-Closed, Never-Downgrade, Unlock-Only) ===\n'
+# 33a: X-Axis Linear + RichTap HAL -> full flagship haptic unlock
+setup_sandbox "t33a_haptic_x"
+write_mock_getprop "OS3.0.1.0" "" "35" "1" "haptic_x" "Redmi Note 14 Pro"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.build.fingerprint=Xiaomi/haptic_x/haptic_x:15/AQ3A/OS3.0.1.0:user/release-keys
+sys.haptic.motor=linear
+sys.haptic.version=1.0
+EOF
+mkdir -p "$SB/vendor_rt/lib64" "$SB/odm_empty" "$SB/sysfs_empty"
+: > "$SB/vendor_rt/lib64/librichtap.so"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4242\n'
+EOF
+cat > "$SB_BIN/dumpsys" <<'EOF'
+#!/bin/sh
+if [ "$1" = "vibrator_manager" ]; then
+  cat <<'VEOF'
+VibratorManager:
+  Vibrator id=0:
+    Capabilities: ON_AMPLITUDE_CONTROL, ON_COMPOSITIONS
+    Supported primitives: CLICK, TICK, THUD, QUICK_RISE, LOW_TICK
+    Resonant frequency: 170.0 Hz
+VEOF
+  exit 0
+fi
+exit 1
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/dumpsys"
+
+CORESURFACE_VENDOR_DIR="$SB/vendor_rt" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" run_post_fs_data
+assert_file_contains "$SB_PROPS_DB" "sys.haptic.infinitelevel=true" "X-Axis Linear unlocks continuous Haptic Level slider (infinitelevel)"
+assert_file_contains "$SB_PROPS_DB" "sys.haptic.dynamiceffect=true" "X-Axis Linear unlocks HyperOS Dynamic Haptic Effects"
+assert_file_contains "$SB_PROPS_DB" "sys.haptic.dynamiceffect.richtap=true" "X-Axis Linear + RichTap HAL unlocks RichTap HD Dynamic Haptics"
+assert_file_contains "$SB_PROPS_DB" "sys.haptic.version=2.0" "X-Axis Linear upgrades Haptic V1.0 -> V2.0 on HyperOS"
+assert_file_not_contains "$SB_PROPS_LOG" "sys.haptic.motor" "Haptic Engine NEVER overwrites sys.haptic.motor"
+assert_file_not_contains "$SB_PROPS_LOG" "ro.haptic.vibrate_ex.enabled" "Haptic Engine NEVER writes legacy MIUI 5/6 placebo props"
+
+CORESURFACE_VENDOR_DIR="$SB/vendor_rt" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" run_service
+assert_file_contains "$SB_STATE/haptic_caps.prop" "HAPTIC_CLASS=xlinear_richtap" "Haptic Probe caches xlinear_richtap class"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_HAPTIC_PRO=verified_active" "Verifier marks X-Axis + RichTap Haptic Engine as verified_active"
+assert_file_not_contains "$SB_SETTINGS_DB" "haptic_feedback_enabled" "Unlock-Only Policy: Haptic Engine NEVER forces Android Settings haptic_feedback_enabled"
+
+# 33b: Z-Axis Linear without RichTap HAL + stock version 3.0 -> Never-Downgrade & Fail-Closed RichTap
+setup_sandbox "t33b_haptic_z"
+write_mock_getprop "OS3.0.1.0" "" "35" "1" "haptic_z" "Redmi Note 14 Pro"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.build.fingerprint=Xiaomi/haptic_z/haptic_z:15/AQ3A/OS3.0.1.0:user/release-keys
+sys.haptic.motor=zlinear
+sys.haptic.version=3.0
+EOF
+mkdir -p "$SB/vendor_empty" "$SB/odm_empty" "$SB/sysfs_empty"
+CORESURFACE_VENDOR_DIR="$SB/vendor_empty" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" run_post_fs_data
+assert_file_contains "$SB_PROPS_DB" "sys.haptic.infinitelevel=true" "Z-Axis Linear unlocks continuous Haptic Level slider"
+assert_file_contains "$SB_PROPS_DB" "sys.haptic.dynamiceffect=true" "Z-Axis Linear unlocks HyperOS Dynamic Haptic Effects"
+assert_file_not_contains "$SB_PROPS_DB" "sys.haptic.dynamiceffect.richtap=true" "Z-Axis Linear without RichTap HAL refuses RichTap spoof (Fail-Closed)"
+assert_file_contains "$SB_PROPS_DB" "sys.haptic.version=3.0" "Never-Downgrade preserves stock sys.haptic.version=3.0"
+assert_file_not_contains "$SB_PROPS_LOG" "sys.haptic.version" "Never-Downgrade skips resetprop on sys.haptic.version when stock >= 2.0"
+
+# 33c: ERM Rotor Motor -> Fail-Closed applies 0 haptic props & Verifier reports hardware_limited
+setup_sandbox "t33c_haptic_erm"
+write_mock_getprop "OS3.0.1.0" "" "35" "1" "haptic_erm" "Redmi 14"
+write_mock_meminfo 6291456
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.build.fingerprint=Xiaomi/haptic_erm/haptic_erm:15/AQ3A/OS3.0.1.0:user/release-keys
+sys.haptic.motor=erm
+EOF
+mkdir -p "$SB/vendor_empty" "$SB/odm_empty" "$SB/sysfs_empty"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4242\n'
+EOF
+cat > "$SB_BIN/dumpsys" <<'EOF'
+#!/bin/sh
+if [ "$1" = "vibrator_manager" ]; then
+  printf 'VibratorManager:\n  Vibrator id=0:\n    Capabilities: NONE\n'
+  exit 0
+fi
+exit 1
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/dumpsys"
+CORESURFACE_VENDOR_DIR="$SB/vendor_empty" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" run_post_fs_data
+assert_file_not_contains "$SB_PROPS_LOG" "sys.haptic." "ERM rotor motor: Fail-Closed applies 0 sys.haptic.* props"
+CORESURFACE_VENDOR_DIR="$SB/vendor_empty" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" run_service
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_HAPTIC_PRO=hardware_limited" "ERM rotor motor: Verifier honestly reports hardware_limited"
+
+# 33d: WebUI status/toggle & packager verification
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_VENDOR_DIR="$SB/vendor_empty" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" \
+  sh "$SB_MOD/lib/webui_ctl.sh" status > "$SB/t33_status.out"
+assert_file_contains "$SB/t33_status.out" "haptic_class=erm" "WebUI status reports detected haptic_class"
+assert_file_contains "$SB/t33_status.out" "verify_feat_haptic_pro=hardware_limited" "WebUI status reports verify_feat_haptic_pro"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_HAPTIC_PRO 0 >/dev/null
+assert_file_contains "$SB_STATE/config.prop" "FEAT_HAPTIC_PRO=0" "WebUI set FEAT_HAPTIC_PRO 0 persists cleanly"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'data-key="FEAT_HAPTIC_PRO"' "WebUI exposes Flagship Haptic Engine toggle card"
+# shellcheck disable=SC2016
+assert_file_contains "$REPO_ROOT/scripts/package.sh" '"$STAGE_DIR/lib/haptic_probe.sh"' "package.sh marks lib/haptic_probe.sh executable"
+assert_file_contains "$REPO_ROOT/scripts/package.sh" '"lib/haptic_probe.sh"' "package.sh verifies lib/haptic_probe.sh inside release ZIP"
 
 # ---------------------------------------------------------------------------
 printf '\nResults: %s passed, %s failed\n' "$PASS_COUNT" "$FAIL_COUNT"

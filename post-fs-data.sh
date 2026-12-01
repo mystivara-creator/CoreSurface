@@ -20,6 +20,8 @@ MODDIR=${CORESURFACE_MODDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
 . "$MODDIR/lib/camera_probe.sh"
 # shellcheck source=lib/ad_guard.sh
 . "$MODDIR/lib/ad_guard.sh"
+# shellcheck source=lib/haptic_probe.sh
+. "$MODDIR/lib/haptic_probe.sh"
 
 CS_CONFIG_FILE="$CS_STATE_DIR/config.prop"
 
@@ -83,6 +85,7 @@ fi
 cs_load_config "$CS_CONFIG_FILE"
 cs_resolve_features
 cs_camera_load_caps
+cs_haptic_load_caps
 
 cs_state_set_batch \
   "ROM_FAMILY=$CS_ROM_FAMILY" \

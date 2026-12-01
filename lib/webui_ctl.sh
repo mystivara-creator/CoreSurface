@@ -26,6 +26,8 @@ MODDIR=${CORESURFACE_MODDIR:-$(dirname -- "$SCRIPT_DIR")}
 . "$MODDIR/lib/camera_probe.sh"
 # shellcheck source=lib/ad_guard.sh
 . "$MODDIR/lib/ad_guard.sh"
+# shellcheck source=lib/haptic_probe.sh
+. "$MODDIR/lib/haptic_probe.sh"
 
 CS_CONFIG_FILE="$CS_STATE_DIR/config.prop"
 CS_COREFLOW_DIR=${CORESURFACE_COREFLOW_DIR:-/data/adb/modules/cfae_framework}
@@ -118,7 +120,7 @@ cs_module_version() {
       fi
     done < "$MODDIR/module.prop"
   fi
-  printf '%s' "${_cs_mv:-v1.5.1}"
+  printf '%s' "${_cs_mv:-v1.5.2}"
 }
 
 cs_clear_legacy_overrides() {
@@ -148,6 +150,7 @@ cs_cmd_status() {
   cs_load_config "$CS_CONFIG_FILE"
   cs_resolve_features
   cs_camera_load_caps
+  cs_haptic_load_caps
 
   # Single-pass pure-POSIX read of state.prop (0 awk forks)
   _cs_wd_status="" _cs_wd_reason="" _cs_pending_keys=""
@@ -182,7 +185,7 @@ cs_cmd_status() {
   fi
 
   # Single-pass pure-POSIX read of verify.state (0 awk forks)
-  _v_faod="" _v_faud="" _v_fsu="" _v_fbl="" _v_fce="" _v_fan="" _v_fcam="" _v_fleica="" _v_fad=""
+  _v_faod="" _v_faud="" _v_fsu="" _v_fbl="" _v_fce="" _v_fan="" _v_fcam="" _v_fleica="" _v_fad="" _v_fhap=""
   _v_adp="" _v_adh=""
   _v_xmlm="" _v_rroa="" _v_rrot="" _v_ptot="" _v_pmat="" _v_fver="" _v_fev="" _v_pct=""
   if [ -r "$CS_VERIFY_FILE" ]; then
@@ -194,6 +197,7 @@ cs_cmd_status() {
         VERIFY_FEAT_CAMERA_PRO)     _v_fcam="$_cs_vv" ;;
         VERIFY_FEAT_LEICA_BRIDGE)   _v_fleica="$_cs_vv" ;;
         VERIFY_FEAT_AD_GUARD)       _v_fad="$_cs_vv" ;;
+        VERIFY_FEAT_HAPTIC_PRO)     _v_fhap="$_cs_vv" ;;
         VERIFY_AD_PKGS_DISABLED)    _v_adp="$_cs_vv" ;;
         VERIFY_AD_HOSTS_STATUS)     _v_adh="$_cs_vv" ;;
         VERIFY_FEAT_BLUR)           _v_fbl="$_cs_vv" ;;
@@ -249,6 +253,7 @@ cs_cmd_status() {
   printf 'cfg_feat_camera_pro=%s\n' "$CFG_FEAT_CAMERA_PRO"
   printf 'cfg_feat_leica_bridge=%s\n' "$CFG_FEAT_LEICA_BRIDGE"
   printf 'cfg_feat_ad_guard=%s\n' "$CFG_FEAT_AD_GUARD"
+  printf 'cfg_feat_haptic_pro=%s\n' "$CFG_FEAT_HAPTIC_PRO"
   printf 'eff_feat_blur=%s\n' "$EFF_FEAT_BLUR"
   printf 'eff_feat_adv_textures=%s\n' "$EFF_FEAT_ADV_TEXTURES"
   printf 'eff_feat_color_expert=%s\n' "$EFF_FEAT_COLOR_EXPERT"
@@ -259,6 +264,15 @@ cs_cmd_status() {
   printf 'eff_feat_camera_pro=%s\n' "$EFF_FEAT_CAMERA_PRO"
   printf 'eff_feat_leica_bridge=%s\n' "$EFF_FEAT_LEICA_BRIDGE"
   printf 'eff_feat_ad_guard=%s\n' "$EFF_FEAT_AD_GUARD"
+  printf 'eff_feat_haptic_pro=%s\n' "$EFF_FEAT_HAPTIC_PRO"
+
+  printf 'haptic_probed=%s\n' "$CS_HAPTIC_PROBED"
+  printf 'haptic_class=%s\n' "$CS_HAPTIC_CLASS"
+  printf 'haptic_class_label=%s\n' "$(cs_haptic_class_label)"
+  printf 'haptic_motor=%s\n' "${CS_HAPTIC_STOCK_MOTOR:-unknown}"
+  printf 'haptic_has_amplitude=%s\n' "$CS_HAPTIC_HAS_AMPLITUDE"
+  printf 'haptic_has_primitives=%s\n' "$CS_HAPTIC_HAS_PRIMITIVES"
+  printf 'haptic_has_richtap=%s\n' "$CS_HAPTIC_HAS_RICHTAP_HAL"
 
   printf 'cam_probed=%s\n' "$CS_CAM_PROBED"
   printf 'cam_isp=%s\n' "$CS_CAM_ISP"
@@ -299,6 +313,7 @@ cs_cmd_status() {
   printf 'verify_feat_camera_pro=%s\n' "$_v_fcam"
   printf 'verify_feat_leica_bridge=%s\n' "$_v_fleica"
   printf 'verify_feat_ad_guard=%s\n' "$_v_fad"
+  printf 'verify_feat_haptic_pro=%s\n' "$_v_fhap"
   printf 'verify_feat_blur=%s\n' "$_v_fbl"
   printf 'verify_feat_animations=%s\n' "$_v_fan"
   printf 'verify_feat_color_expert=%s\n' "$_v_fce"
@@ -334,6 +349,7 @@ cs_cmd_tier() {
 
   cs_sync_rro_for_next_boot || true
   cs_camera_load_caps
+  cs_haptic_load_caps
   cs_reassert_computility_props || true
   cs_settings_sync_all || true
   _cs_boot_tier=$(cs_state_get "BOOT_EFF_TIER")
@@ -354,7 +370,7 @@ cs_cmd_set() {
       cs_cmd_tier "$_cs_set_v"
       return $?
       ;;
-    FEAT_AOD_UNLOCK|FEAT_FLAGSHIP_AUDIO|FEAT_FLAGSHIP_SUITE|FEAT_CAMERA_PRO|FEAT_LEICA_BRIDGE|FEAT_AD_GUARD|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_XML_PATCHER|FEAT_RRO_OVERLAYS|FEAT_VIDEO_DEPTH|FEAT_MULTITASK|FEAT_DISPLAY_HZ|FEAT_COLOR_EXPERT)
+    FEAT_AOD_UNLOCK|FEAT_FLAGSHIP_AUDIO|FEAT_FLAGSHIP_SUITE|FEAT_CAMERA_PRO|FEAT_LEICA_BRIDGE|FEAT_AD_GUARD|FEAT_HAPTIC_PRO|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_XML_PATCHER|FEAT_RRO_OVERLAYS|FEAT_VIDEO_DEPTH|FEAT_MULTITASK|FEAT_DISPLAY_HZ|FEAT_COLOR_EXPERT)
       case "$_cs_set_v" in
         auto|1|0) ;;
         *)
@@ -412,6 +428,7 @@ cs_cmd_hot_sync() {
   cs_resolve_features
   cs_camera_probe_hardware || true
   cs_camera_crash_inspect "$CS_CONFIG_FILE" || true
+  cs_haptic_probe_hardware 1 || true
   cs_reassert_computility_props || true
   cs_rro_enable_staged || true
   cs_settings_sync_all || true
@@ -419,7 +436,7 @@ cs_cmd_hot_sync() {
   cs_ad_guard_sync_pkgs 1 || true
   cs_os_bug_scan "late" "$MODDIR" || true
   cs_verifier_run || true
-  cs_log "WebUI triggered Computility + Camera + RRO + Ad-Guard + settings hot-sync & re-verification."
+  cs_log "WebUI triggered Computility + Camera + Haptic + RRO + Ad-Guard + settings hot-sync & re-verification."
   printf 'Hot-Sync & re-verification completed without reboot.\n'
 }
 
@@ -454,6 +471,7 @@ cs_cmd_diag_report() {
   cs_load_config "$CS_CONFIG_FILE"
   cs_resolve_features
   cs_camera_load_caps
+  cs_haptic_load_caps
 
   _dr_bdet="0" _dr_bmit="0" _dr_bcsv="none"
   if [ -r "$CS_OS_BUGS_FILE" ]; then
@@ -497,6 +515,10 @@ cs_cmd_diag_report() {
     "$(cs_verify_get VERIFY_FEAT_AD_GUARD)" \
     "$(cs_verify_get VERIFY_AD_PKGS_DISABLED)" \
     "$(cs_verify_get VERIFY_AD_HOSTS_STATUS)"
+  printf 'Haptic Engine: status=%s | Class=%s | Motor=%s | Amp=%s Prim=%s RichTap=%s\n' \
+    "$(cs_verify_get VERIFY_FEAT_HAPTIC_PRO)" \
+    "$(cs_haptic_class_label)" "${CS_HAPTIC_STOCK_MOTOR:-unknown}" \
+    "$CS_HAPTIC_HAS_AMPLITUDE" "$CS_HAPTIC_HAS_PRIMITIVES" "$CS_HAPTIC_HAS_RICHTAP_HAL"
   printf 'Camera Engine: Pro=%s | Leica Bridge=%s (source=%s, companion=%s) | HAL=%s ISP=%s RAW=%s Manual=%s 4K60=%s 10bit=%s | Watchdog=%s (crashes=%s)\n' \
     "$(cs_verify_get VERIFY_FEAT_CAMERA_PRO)" \
     "$(cs_verify_get VERIFY_FEAT_LEICA_BRIDGE)" \

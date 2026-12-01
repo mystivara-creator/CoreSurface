@@ -27,6 +27,8 @@ MODDIR=${CORESURFACE_MODDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
 . "$MODDIR/lib/camera_probe.sh"
 # shellcheck source=lib/ad_guard.sh
 . "$MODDIR/lib/ad_guard.sh"
+# shellcheck source=lib/haptic_probe.sh
+. "$MODDIR/lib/haptic_probe.sh"
 
 CS_CONFIG_FILE="$CS_STATE_DIR/config.prop"
 
@@ -118,6 +120,7 @@ if cs_watchdog_monitor_systemui; then
     cs_log "Camera Probe (first live boot): cached HAL=${CS_CAM_HAL_LEVEL:-UNKNOWN} RAW=${CS_CAM_HAS_RAW:-0} Manual=${CS_CAM_HAS_MANUAL:-0} — reboot once to apply hardware-verified XML unlocks."
   fi
   cs_camera_crash_inspect "$CS_CONFIG_FILE" || true
+  cs_haptic_probe_hardware 0 || true
   cs_reassert_computility_props || true
   cs_rro_enable_staged || true
   cs_settings_sync_all || true

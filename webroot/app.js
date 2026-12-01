@@ -4,7 +4,8 @@ const CTL_SCRIPT = '/data/adb/modules/coresurface/lib/webui_ctl.sh';
 const VALID_TIERS = new Set(['auto', 'low', 'balanced_pro', 'flagship']);
 const VALID_KEYS = new Set([
   'FEAT_AOD_UNLOCK', 'FEAT_FLAGSHIP_AUDIO', 'FEAT_FLAGSHIP_SUITE',
-  'FEAT_CAMERA_PRO', 'FEAT_LEICA_BRIDGE', 'FEAT_AD_GUARD', 'FEAT_BLUR', 'FEAT_ANIMATIONS',
+  'FEAT_CAMERA_PRO', 'FEAT_LEICA_BRIDGE', 'FEAT_AD_GUARD', 'FEAT_HAPTIC_PRO',
+  'FEAT_BLUR', 'FEAT_ANIMATIONS',
   'FEAT_XML_PATCHER', 'FEAT_RRO_OVERLAYS', 'FEAT_VIDEO_DEPTH',
   'FEAT_MULTITASK', 'FEAT_DISPLAY_HZ', 'FEAT_COLOR_EXPERT'
 ]);
@@ -122,6 +123,10 @@ function renderVerifyPill(featKey, status, isPending, extraLabel) {
     case 'companion_missing':
       el.classList.add('v-warn');
       el.textContent = 'Companion Not Installed';
+      break;
+    case 'hardware_limited':
+      el.classList.add('v-warn');
+      el.textContent = extraLabel || 'Hardware Limited';
       break;
     case 'auto_reverted':
       el.classList.add('v-danger');
@@ -266,10 +271,15 @@ async function refreshStatus() {
     setSegmentValue('FEAT_FLAGSHIP_AUDIO', kv.eff_feat_flagship_audio === '1' ? '1' : '0');
     setSegmentValue('FEAT_FLAGSHIP_SUITE', kv.eff_feat_flagship_suite === '1' ? '1' : '0');
     setSegmentValue('FEAT_AD_GUARD', kv.eff_feat_ad_guard === '1' ? '1' : '0');
+    setSegmentValue('FEAT_HAPTIC_PRO', kv.cfg_feat_haptic_pro === '0' ? '0' : '1');
     setSegmentValue('FEAT_CAMERA_PRO', kv.cfg_feat_camera_pro === '0' ? '0' : '1');
     setSegmentValue('FEAT_LEICA_BRIDGE', kv.cfg_feat_leica_bridge === '0' ? '0' : '1');
 
     const camCapsCount = kv.cam_pro_cap_count || '1';
+    const hapticLabel = kv.haptic_class_label || 'ERM Rotor (Hardware Limited)';
+    const hapticExtra = kv.verify_feat_haptic_pro === 'hardware_limited'
+      ? hapticLabel
+      : ('Active · ' + hapticLabel);
     const adPkgs = Number(kv.ad_pkgs_disabled || 0);
     const adHosts = kv.ad_hosts_status || 'skipped';
     const adExtra = adPkgs > 0 && adHosts === 'mounted'
@@ -281,6 +291,7 @@ async function refreshStatus() {
     renderVerifyPill('FEAT_FLAGSHIP_AUDIO', kv.verify_feat_flagship_audio, pendingSet.has('FEAT_FLAGSHIP_AUDIO'));
     renderVerifyPill('FEAT_FLAGSHIP_SUITE', kv.verify_feat_flagship_suite, pendingSet.has('FEAT_FLAGSHIP_SUITE'));
     renderVerifyPill('FEAT_AD_GUARD', kv.verify_feat_ad_guard, pendingSet.has('FEAT_AD_GUARD'), adExtra);
+    renderVerifyPill('FEAT_HAPTIC_PRO', kv.verify_feat_haptic_pro, pendingSet.has('FEAT_HAPTIC_PRO'), hapticExtra);
     renderVerifyPill(
       'FEAT_CAMERA_PRO',
       kv.verify_feat_camera_pro,
@@ -292,6 +303,19 @@ async function refreshStatus() {
       kv.verify_feat_leica_bridge || (kv.cam_leica_source === 'native' ? 'native_passthrough' : (kv.cam_leica_source === 'companion' ? 'companion_active' : 'companion_missing')),
       pendingSet.has('FEAT_LEICA_BRIDGE')
     );
+
+    const hapticDesc = document.getElementById('haptic-pro-desc');
+    if (hapticDesc) {
+      if (kv.haptic_class === 'xlinear_richtap') {
+        hapticDesc.textContent = 'X-Axis Linear + RichTap HAL verified: unlocked Continuous Haptic Slider, Dynamic Effects, Haptic V2.0 & RichTap HD (Unlock-Only).';
+      } else if (kv.haptic_class === 'xlinear' || kv.haptic_class === 'zlinear') {
+        hapticDesc.textContent = hapticLabel + ' verified: unlocked Continuous Haptic Slider, HyperOS Dynamic Effects & Haptic V2.0 (RichTap safely gated off; Unlock-Only).';
+      } else if (kv.haptic_class === 'none') {
+        hapticDesc.textContent = 'No vibration motor reported by HAL — Fail-Closed skip active.';
+      } else {
+        hapticDesc.textContent = 'ERM rotor motor detected — Fail-Closed skip active to prevent buzzy or broken vibration on non-linear hardware.';
+      }
+    }
 
     // Honest Leica Bridge dynamic description
     const leicaDesc = document.getElementById('leica-bridge-desc');
@@ -345,6 +369,9 @@ async function refreshStatus() {
     const adSummaryStr = kv.eff_feat_ad_guard !== '1'
       ? 'OFF'
       : (adPkgs + ' pkg(s) disabled · Hosts ' + adHosts);
+    const hapticSummaryStr = kv.cfg_feat_haptic_pro === '0'
+      ? 'OFF'
+      : (hapticLabel + ' · ' + (kv.verify_feat_haptic_pro || 'pending'));
     const camSummaryStr = 'HAL ' + (kv.cam_hal_level || 'UNKNOWN')
       + ' · ' + (kv.cam_isp || 'generic').toUpperCase()
       + ' · Leica ' + (kv.cam_leica_source || 'none');
@@ -361,6 +388,7 @@ async function refreshStatus() {
       makeKvRow('ROM & RAM', romStr + ' · ' + (kv.ram_mb || '0') + ' MB'),
       makeKvRow('Blur & Color', blurMode + ' · ' + colorMode),
       makeKvRow('Audio & Suite', audioSuiteStr),
+      makeKvRow('Haptic Engine', hapticSummaryStr),
       makeKvRow('System Ad-Guard', adSummaryStr),
       makeKvRow('Camera Engine', camSummaryStr),
       makeKvRow('OS Bug Logic', bugSummary),

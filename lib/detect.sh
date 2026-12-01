@@ -316,12 +316,13 @@ cs_load_config() {
   CFG_FEAT_CAMERA_PRO="auto"
   CFG_FEAT_LEICA_BRIDGE="auto"
   CFG_FEAT_AD_GUARD="auto"
+  CFG_FEAT_HAPTIC_PRO="auto"
 
   export CFG_TIER_MODE CFG_FEAT_AOD_UNLOCK \
     CFG_FEAT_BLUR CFG_FEAT_ANIMATIONS CFG_FEAT_XML_PATCHER CFG_FEAT_RRO_OVERLAYS \
     CFG_FEAT_VIDEO_DEPTH CFG_FEAT_MULTITASK CFG_FEAT_DISPLAY_HZ CFG_FEAT_COLOR_EXPERT \
     CFG_FEAT_FLAGSHIP_AUDIO CFG_FEAT_FLAGSHIP_SUITE \
-    CFG_FEAT_CAMERA_PRO CFG_FEAT_LEICA_BRIDGE CFG_FEAT_AD_GUARD
+    CFG_FEAT_CAMERA_PRO CFG_FEAT_LEICA_BRIDGE CFG_FEAT_AD_GUARD CFG_FEAT_HAPTIC_PRO
 
   [ -r "$_cs_cfg_file" ] || return 0
 
@@ -379,6 +380,9 @@ cs_load_config() {
       FEAT_AD_GUARD)
         case "$_cs_v" in auto|1|0) CFG_FEAT_AD_GUARD="$_cs_v" ;; esac
         ;;
+      FEAT_HAPTIC_PRO)
+        case "$_cs_v" in auto|1|0) CFG_FEAT_HAPTIC_PRO="$_cs_v" ;; esac
+        ;;
     esac
   done < "$_cs_cfg_file"
 }
@@ -414,6 +418,7 @@ cs_resolve_features() {
   EFF_FEAT_CAMERA_PRO="0"
   EFF_FEAT_LEICA_BRIDGE="0"
   EFF_FEAT_AD_GUARD="0"
+  EFF_FEAT_HAPTIC_PRO="0"
 
   export CS_EFF_TIER CS_EFF_TIER_LABEL \
     EFF_FEAT_AOD_UNLOCK \
@@ -421,7 +426,7 @@ cs_resolve_features() {
     EFF_FEAT_RRO_OVERLAYS EFF_FEAT_VIDEO_DEPTH EFF_FEAT_MULTITASK \
     EFF_FEAT_DISPLAY_HZ EFF_FEAT_COLOR_EXPERT \
     EFF_FEAT_FLAGSHIP_AUDIO EFF_FEAT_FLAGSHIP_SUITE \
-    EFF_FEAT_CAMERA_PRO EFF_FEAT_LEICA_BRIDGE EFF_FEAT_AD_GUARD
+    EFF_FEAT_CAMERA_PRO EFF_FEAT_LEICA_BRIDGE EFF_FEAT_AD_GUARD EFF_FEAT_HAPTIC_PRO
 
   # HyperOS System Ad-Guard: ON by default across ALL tiers (including Native Flagship) unless explicitly 0
   case "$CFG_FEAT_AD_GUARD" in
@@ -545,5 +550,11 @@ cs_resolve_features() {
   # Dual-Support Leica Camera Bridge & Crash Inspector (0 KB daemon): ON unless explicitly disabled
   case "$CFG_FEAT_LEICA_BRIDGE" in
     1|auto) EFF_FEAT_LEICA_BRIDGE="1" ;;
+  esac
+
+  # Hardware-Verified Flagship Haptic Engine: ON across all non-passthrough tiers (0 GPU/RAM cost;
+  # fail-closed gated by real motor hardware inside lib/haptic_probe.sh & lib/props.sh)
+  case "$CFG_FEAT_HAPTIC_PRO" in
+    1|auto) EFF_FEAT_HAPTIC_PRO="1" ;;
   esac
 }

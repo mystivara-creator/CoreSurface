@@ -185,7 +185,7 @@ if [ -r "$_cs_modpath/module.prop" ]; then
     fi
   done < "$_cs_modpath/module.prop"
 fi
-_cs_mod_ver=${_cs_mod_ver:-v1.5.1}
+_cs_mod_ver=${_cs_mod_ver:-v1.5.2}
 
 _cs_ui_print "- Installing CoreSurface ${_cs_mod_ver} (100% Standalone Flagship Experience)"
 
@@ -258,6 +258,12 @@ if [ -r "$_cs_modpath/lib/watchdog.sh" ] && [ -r "$_cs_modpath/lib/rro.sh" ] && 
       cs_camera_probe_hardware || true
       _cs_ui_print "- Camera Probe: HAL=${CS_CAM_HAL_LEVEL:-UNKNOWN} | ISP=${CS_CAM_ISP:-generic} | RAW=${CS_CAM_HAS_RAW:-0} | Leica=${CS_CAM_LEICA_SOURCE:-none}"
     fi
+    if [ -r "$_cs_modpath/lib/haptic_probe.sh" ]; then
+      # shellcheck source=lib/haptic_probe.sh
+      . "$_cs_modpath/lib/haptic_probe.sh"
+      cs_haptic_probe_hardware 0 || true
+      _cs_ui_print "- Haptic Probe: Class=$(cs_haptic_class_label) | Motor=${CS_HAPTIC_STOCK_MOTOR:-auto} | RichTap=${CS_HAPTIC_HAS_RICHTAP_HAL:-0}"
+    fi
     cs_rro_stage "$_cs_modpath" || true
     _cs_ui_print "- Staged ${CS_RRO_COUNT:-0} clean-room RRO overlay(s) for next boot"
     # On KernelSU / KernelSU-Next without a metamodule, warn user that RRO needs meta-overlayfs
@@ -300,6 +306,7 @@ _cs_set_exec "$_cs_modpath/lib/verifier.sh"
 _cs_set_exec "$_cs_modpath/lib/os_bug_logic.sh"
 _cs_set_exec "$_cs_modpath/lib/camera_probe.sh"
 _cs_set_exec "$_cs_modpath/lib/ad_guard.sh"
+_cs_set_exec "$_cs_modpath/lib/haptic_probe.sh"
 _cs_set_exec "$_cs_modpath/lib/webui_ctl.sh"
 
 _cs_ui_print "- Watchdog armed (auto safe-mode disable after 2 consecutive failed boots)"

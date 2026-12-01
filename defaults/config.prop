@@ -11,6 +11,7 @@ CS_TIER_MODE=auto
 #   FEAT_CAMERA_PRO:     auto (Hardware-Verified Camera Pro Engine on all tiers; Parallel Process RAM-gated) | 1 | 0
 #   FEAT_LEICA_BRIDGE:   auto (Dual-Support Leica Companion Bridge & 0 KB Crash Inspector) | 1 | 0
 #   FEAT_AD_GUARD:       auto (ON on all tiers: disables MSA/Analytics + conflict-aware Xiaomi Ad Hosts) | 1 | 0
+#   FEAT_HAPTIC_PRO:     auto (Hardware-Verified Linear Haptic Engine: Infinite Slider + Dynamic Effects + RichTap when HAL present; Fail-Closed on ERM) | 1 | 0
 FEAT_AOD_UNLOCK=1
 FEAT_COLOR_EXPERT=1
 FEAT_FLAGSHIP_AUDIO=auto
@@ -18,3 +19,4 @@ FEAT_FLAGSHIP_SUITE=auto
 FEAT_CAMERA_PRO=auto
 FEAT_LEICA_BRIDGE=auto
 FEAT_AD_GUARD=auto
+FEAT_HAPTIC_PRO=auto
