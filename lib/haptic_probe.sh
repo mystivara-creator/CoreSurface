@@ -279,7 +279,10 @@ cs_haptic_probe_hardware() {
       BEGIN { amp=0; prim=0; lra=0; has_vib=0 }
       /VibratorInfo|mVibrators|Vibrator id=|capabilities=|Capabilities:/ { has_vib=1 }
       /ON_AMPLITUDE_CONTROL|hasAmplitudeControl=true|hasAmplitudeControl: true/ { amp=1 }
-      /ON_COMPOSITIONS|CLICK|TICK|THUD|QUICK_RISE|LOW_TICK/ { prim=1 }
+      /ON_COMPOSITIONS/ { prim=1 }
+      /([Ss]upported[[:space:]]*[Pp]rimitives|supportedPrimitives)/ {
+        if ($0 ~ /(CLICK|TICK|THUD|QUICK_RISE|LOW_TICK)/ && $0 !~ /\[\]/) prim=1
+      }
       /resonantFrequency=[0-9]|Resonant frequency:[[:space:]]*[0-9]|qFactor=[0-9]|Q factor:[[:space:]]*[0-9]/ {
         if ($0 !~ /NaN/) lra=1
       }

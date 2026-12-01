@@ -2274,6 +2274,47 @@ assert_file_contains "$REPO_ROOT/webroot/index.html" 'data-key="FEAT_HAPTIC_PRO"
 assert_file_contains "$REPO_ROOT/scripts/package.sh" '"$STAGE_DIR/lib/haptic_probe.sh"' "package.sh marks lib/haptic_probe.sh executable"
 assert_file_contains "$REPO_ROOT/scripts/package.sh" '"lib/haptic_probe.sh"' "package.sh verifies lib/haptic_probe.sh inside release ZIP"
 
+# 33e: Android 17 (SDK 37) HyperOS 4 lightweight animation/HWUI contract + strict empty supportedPrimitives=[]
+setup_sandbox "t33e_hos4_sdk37"
+write_mock_getprop "OS4.0" "" "37" "1" "kunzite" "Redmi Note 15 Pro"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.build.fingerprint=Xiaomi/kunzite/kunzite:17/XPQ/4.0.2.0:user/release-keys
+persist.secondpageanim.enable=false
+EOF
+mkdir -p "$SB/vendor_empty" "$SB/odm_empty" "$SB/sysfs_empty"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4437\n'
+EOF
+cat > "$SB_BIN/dumpsys" <<'EOF'
+#!/bin/sh
+if [ "$1" = "vibrator_manager" ]; then
+  cat <<'VEOF'
+VibratorManagerService:
+  Legacy HAL VibratorManager:
+    VibratorInfo:
+      capabilities = [ON_CALLBACK, PERFORM_CALLBACK]
+      supportedEffects = []
+      supportedPrimitives = []
+  VibrationHistory:
+    effect = CLICK
+VEOF
+  exit 0
+fi
+exit 1
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/dumpsys"
+CORESURFACE_VENDOR_DIR="$SB/vendor_empty" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" run_post_fs_data
+assert_file_contains "$SB_PROPS_DB" "persist.secondpageanim.enable=true" "HyperOS 4 balanced_pro unlocks persist.secondpageanim.enable=true"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.hyper_view_scale=true" "HyperOS 4 balanced_pro unlocks persist.sys.hyper_view_scale=true"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.device.animation_hwui_corner_supported=true" "HyperOS 4 balanced_pro unlocks HWUI animation rounded corners"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.device.freeform_hwui_corner_supported=true" "HyperOS 4 balanced_pro unlocks Freeform HWUI rounded corners"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.device.freeform_hwui_shadow_supported=true" "HyperOS 4 balanced_pro unlocks Freeform HWUI shadow"
+CORESURFACE_VENDOR_DIR="$SB/vendor_empty" CORESURFACE_ODM_DIR="$SB/odm_empty" CORESURFACE_HAPTIC_SYSFS="$SB/sysfs_empty" run_service
+assert_file_contains "$SB_STATE/haptic_caps.prop" "HAPTIC_HAS_PRIMITIVES=0" "Strict Android 17 parser ignores VibrationHistory CLICK when supportedPrimitives=[]"
+assert_file_contains "$SB_STATE/haptic_caps.prop" "HAPTIC_CLASS=erm" "Android 17 Legacy HAL VibratorManager classifies accurately as erm"
+
 # ---------------------------------------------------------------------------
 printf '\nResults: %s passed, %s failed\n' "$PASS_COUNT" "$FAIL_COUNT"
 [ "$FAIL_COUNT" -eq 0 ]

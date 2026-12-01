@@ -213,6 +213,11 @@ cs_apply_feat_animations() {
       # renders translucent Recents cleanly (never opaque black) with fluid parallel swipe-up transitions.
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.hyper.barfollow_anim" "true"
+      if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
+        cs_set_prop "FEAT_ANIMATIONS" "persist.secondpageanim.enable" "true"
+        cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_view_scale" "true"
+        cs_set_prop "FEAT_ANIMATIONS" "persist.sys.device.animation_hwui_corner_supported" "true"
+      fi
       ;;
     balanced_pro)
       _cs_cpu=$(cs_max_uint 4 "${CS_STOCK_CPU_LEVEL:-0}")
@@ -234,6 +239,11 @@ cs_apply_feat_animations() {
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.enable_parallel_sweep" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.hyper.barfollow_anim" "true"
+      if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
+        cs_set_prop "FEAT_ANIMATIONS" "persist.secondpageanim.enable" "true"
+        cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_view_scale" "true"
+        cs_set_prop "FEAT_ANIMATIONS" "persist.sys.device.animation_hwui_corner_supported" "true"
+      fi
       ;;
     *)
       if [ "${CS_STOCK_DEVICE_LEVEL:-0}" -lt 3 ]; then
@@ -337,6 +347,15 @@ cs_reassert_computility_props() {
       cs_set_prop_mem_only "persist.sys.sf_charge_anim_supported" "true"
       cs_set_prop_mem_only "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop_mem_only "persist.hyper.barfollow_anim" "true"
+      if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
+        cs_set_prop_mem_only "persist.secondpageanim.enable" "true"
+        cs_set_prop_mem_only "persist.sys.hyper_view_scale" "true"
+        cs_set_prop_mem_only "persist.sys.device.animation_hwui_corner_supported" "true"
+        if [ "${EFF_FEAT_MULTITASK:-0}" = "1" ]; then
+          cs_set_prop_mem_only "persist.sys.device.freeform_hwui_corner_supported" "true"
+          cs_set_prop_mem_only "persist.sys.device.freeform_hwui_shadow_supported" "true"
+        fi
+      fi
       cs_log "Re-asserted flagship computility & visual contract (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=4) via resetprop -n."
       ;;
     balanced_pro)
@@ -356,6 +375,15 @@ cs_reassert_computility_props() {
       cs_set_prop_mem_only "persist.sys.enable_parallel_sweep" "true"
       cs_set_prop_mem_only "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop_mem_only "persist.hyper.barfollow_anim" "true"
+      if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
+        cs_set_prop_mem_only "persist.secondpageanim.enable" "true"
+        cs_set_prop_mem_only "persist.sys.hyper_view_scale" "true"
+        cs_set_prop_mem_only "persist.sys.device.animation_hwui_corner_supported" "true"
+        if [ "${EFF_FEAT_MULTITASK:-0}" = "1" ]; then
+          cs_set_prop_mem_only "persist.sys.device.freeform_hwui_corner_supported" "true"
+          cs_set_prop_mem_only "persist.sys.device.freeform_hwui_shadow_supported" "true"
+        fi
+      fi
       cs_log "Re-asserted balanced_pro computility & visual contract (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=3) via resetprop -n."
       ;;
     low)
@@ -452,6 +480,10 @@ cs_apply_feat_multitask() {
   cs_set_prop "FEAT_MULTITASK" "ro.support_one_handed_mode" "true"
   cs_set_prop "FEAT_MULTITASK" "ro.miui.has_handy_mode_sf" "1"
   cs_set_prop "FEAT_MULTITASK" "persist.sys.partial.screenshot.support" "true"
+  if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
+    cs_set_prop "FEAT_MULTITASK" "persist.sys.device.freeform_hwui_corner_supported" "true"
+    cs_set_prop "FEAT_MULTITASK" "persist.sys.device.freeform_hwui_shadow_supported" "true"
+  fi
 }
 
 cs_apply_feat_display_hz() {
