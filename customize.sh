@@ -185,7 +185,7 @@ if [ -r "$_cs_modpath/module.prop" ]; then
     fi
   done < "$_cs_modpath/module.prop"
 fi
-_cs_mod_ver=${_cs_mod_ver:-v1.6.0}
+_cs_mod_ver=${_cs_mod_ver:-v1.6.1}
 
 _cs_ui_print "- Installing CoreSurface ${_cs_mod_ver} (100% Standalone Flagship Experience)"
 

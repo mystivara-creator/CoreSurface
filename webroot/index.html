@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>CoreSurface v1.6.0</title>
+  <title>CoreSurface v1.6.1</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
         <div>
           <span class="eyebrow">MYSTIVARA ECOSYSTEM</span>
           <h1>CoreSurface</h1>
-          <p class="subtitle">v1.6.0 · Standalone HyperOS 3/4 Flagship Experience</p>
+          <p class="subtitle">v1.6.1 · Standalone HyperOS 3/4 Flagship Experience</p>
         </div>
         <button id="btn-refresh" class="btn-icon" type="button" aria-label="Refresh status" title="Refresh status">↻</button>
       </div>
@@ -96,34 +96,6 @@
         <div class="feat-card">
           <div class="feat-head">
             <div class="feat-title-wrap">
-              <h3>Flagship Audio &amp; Speaker</h3>
-              <span id="verify-FEAT_FLAGSHIP_AUDIO" class="v-pill v-neutral">-</span>
-            </div>
-            <p class="feat-desc">10-Band Graphic EQ, Earphone Calibration, Scenario EQ, Clear Speaker, Sound Assistant, Audio Share, Game Audio &amp; 24-bit Studio Mic (1× reboot).</p>
-          </div>
-          <div class="seg-group" data-key="FEAT_FLAGSHIP_AUDIO" role="group" aria-label="Flagship Audio & Speaker">
-            <button type="button" data-val="1">ON</button>
-            <button type="button" data-val="0">OFF</button>
-          </div>
-        </div>
-
-        <div class="feat-card">
-          <div class="feat-head">
-            <div class="feat-title-wrap">
-              <h3>Flagship Porting Suite</h3>
-              <span id="verify-FEAT_FLAGSHIP_SUITE" class="v-pill v-neutral">-</span>
-            </div>
-            <p class="feat-desc">Video Toolbox Cinema, Gallery HDR/Dolby/Local OCR, Privacy Cast, VoIP &amp; Inner Record, Night Charge AI, Wild Boost &amp; Dynamic Font (1× reboot).</p>
-          </div>
-          <div class="seg-group" data-key="FEAT_FLAGSHIP_SUITE" role="group" aria-label="Flagship Porting Suite">
-            <button type="button" data-val="1">ON</button>
-            <button type="button" data-val="0">OFF</button>
-          </div>
-        </div>
-
-        <div class="feat-card">
-          <div class="feat-head">
-            <div class="feat-title-wrap">
               <h3>HyperOS System Ad-Guard</h3>
               <span id="verify-FEAT_AD_GUARD" class="v-pill v-neutral">-</span>
             </div>
@@ -141,7 +113,7 @@
               <h3>CN ROM Real-Time Push Fix</h3>
               <span id="verify-FEAT_CN_PUSH_FIX" class="v-pill v-neutral">-</span>
             </div>
-            <p id="cn-push-desc" class="feat-desc">Deep-Sleep-safe real-time FCM notifications on China ROMs: protects GMS from MILLET/Greezer quick-freeze &amp; DeviceIdle while keeping Doze/Deep Sleep intact. Auto-skips Global/ID ROM.</p>
+            <p id="cn-push-desc" class="feat-desc">Root-authoritative, Deep-Sleep-safe real-time FCM on China ROMs: updates PowerKeeper userTable (GMS/GSF/Play Store to disable gms_wall), MILLET, Greezer &amp; DeviceIdle while keeping Doze intact. Auto-skips Global/ID ROM.</p>
           </div>
           <div class="seg-group" data-key="FEAT_CN_PUSH_FIX" role="group" aria-label="CN ROM Real-Time Push Fix">
             <button type="button" data-val="1">ON</button>
@@ -168,6 +140,39 @@
               <div class="kv-row"><span>Haptic Probe</span><strong>Loading…</strong></div>
             </div>
           </details>
+        </div>
+
+        <div class="card-head" style="margin-top: 8px; margin-bottom: 0;">
+          <h2 style="font-size: 0.92rem; opacity: 0.85;">Optional Hardware-Dependent Suites</h2>
+        </div>
+        <p class="hint" style="margin-top: 0;">Auto-enabled only on Pro/Flagship-detected hardware. Safely OFF by default on Lite-detected devices (even in Max Flagship visual tier) unless you enable them manually.</p>
+
+        <div class="feat-card">
+          <div class="feat-head">
+            <div class="feat-title-wrap">
+              <h3>Flagship Audio &amp; Speaker</h3>
+              <span id="verify-FEAT_FLAGSHIP_AUDIO" class="v-pill v-neutral">-</span>
+            </div>
+            <p class="feat-desc">10-Band Graphic EQ, Earphone Calibration, Scenario EQ, Clear Speaker, Sound Assistant, Audio Share, Game Audio &amp; 24-bit Studio Mic (1× reboot).</p>
+          </div>
+          <div class="seg-group" data-key="FEAT_FLAGSHIP_AUDIO" role="group" aria-label="Flagship Audio & Speaker">
+            <button type="button" data-val="1">ON</button>
+            <button type="button" data-val="0">OFF</button>
+          </div>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-head">
+            <div class="feat-title-wrap">
+              <h3>Flagship Porting Suite</h3>
+              <span id="verify-FEAT_FLAGSHIP_SUITE" class="v-pill v-neutral">-</span>
+            </div>
+            <p class="feat-desc">Video Toolbox Cinema, Gallery HDR/Dolby/Local OCR, Privacy Cast, VoIP &amp; Inner Record, Night Charge AI, Wild Boost &amp; Dynamic Font (1× reboot).</p>
+          </div>
+          <div class="seg-group" data-key="FEAT_FLAGSHIP_SUITE" role="group" aria-label="Flagship Porting Suite">
+            <button type="button" data-val="1">ON</button>
+            <button type="button" data-val="0">OFF</button>
+          </div>
         </div>
 
         <div class="feat-card">
@@ -239,7 +244,7 @@
 
     <footer class="footer">
       <span id="toast-msg" class="toast-msg" aria-live="polite"></span>
-      <p class="footer-note">CoreSurface v1.6.0 · Mystivara Ecosystem</p>
+      <p class="footer-note">CoreSurface v1.6.1 · Mystivara Ecosystem</p>
     </footer>
   </main>
 

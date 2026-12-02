@@ -1,17 +1,22 @@
 #!/system/bin/sh
-# CoreSurface - China ROM Real-Time FCM Push Fix (Deep-Sleep Safe, 0 KB Daemon)
+# CoreSurface - China ROM Real-Time FCM Push Fix (Root-Authoritative, Deep-Sleep Safe, 0 KB Daemon)
 # Pure POSIX sh. 100% Reversible.
-# Root cause on HyperOS 3/4 China ROM:
-#   1. Settings.System.MILLET_NO_RESTRICT_APP omits com.google.android.gms, so Aurogon
-#      quick-freeze & PowerStrategyMode freeze GMS ~10s after screen-off.
-#   2. GreezeManagerService (mGmsLimitEnabled=true) explicitly quick-freezes GMS UIDs.
-#   3. Android DeviceIdle whitelist may omit GMS/GSF on CN builds.
+# Root cause on HyperOS 3/4 China ROM vs Global/Indonesia ROM:
+#   1. PowerKeeper's private UserConfigure table (content://com.miui.powerkeeper.configure/userTable)
+#      keeps com.google.android.gms on `miuiAuto` (hidden from UI because GMS has no launcher icon)
+#      and regenerates Settings.System.MILLET_NO_RESTRICT_APP from userTable, erasing shell-only edits!
+#   2. PowerKeeper GmsObserver (`gms_wall` firewall + per-UID DNS blocker) uses com.android.vending
+#      (Google Play Store)'s `bgControl=noRestrict` as its master off switch!
+#   3. GreezeManagerService (`mGmsLimitEnabled=true`) quick-freezes GMS 10s after screen-off.
+#   4. Android DeviceIdle whitelist may omit GMS/GSF on CN builds.
 # Policy:
+#   - Uses Root (UID 0) to set `bgControl=noRestrict` directly in PowerKeeper's authoritative userTable
+#     for com.google.android.gms, com.google.android.gsf, and com.android.vending (with exact rollback).
 #   - NEVER disables Doze, NEVER disables cached_apps_freezer, NEVER disables PowerKeeper/Joyose.
 #   - Auto-activates ONLY on China ROMs with com.google.android.gms installed (skips Global/ID/EEA).
-#   - Preserves all existing user apps in MILLET_NO_RESTRICT_APP and rolls back cleanly.
 
 CS_CN_PUSH_STATE_FILE="$CS_STATE_DIR/cn_push.state"
+CS_PK_USER_TABLE_URI="content://com.miui.powerkeeper.configure/userTable"
 
 _cs_cnp_find_busybox() {
   for _cs_cbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
@@ -88,6 +93,18 @@ _cs_cnp_run_cmd() {
   return 1
 }
 
+# Root-only runner for PowerKeeper's signature|privileged HIDDEN_MODE_PROVIDER (MUST run as UID 0)
+_cs_cnp_content_root() {
+  command -v content >/dev/null 2>&1 || return 1
+  _cs_ccr_out=$(content "$@" </dev/null 2>&1)
+  _cs_ccr_rc=$?
+  if [ "$_cs_ccr_rc" -eq 0 ] && ! _cs_cnp_is_err "$_cs_ccr_out"; then
+    printf '%s\n' "$_cs_ccr_out"
+    return 0
+  fi
+  return 1
+}
+
 # Detect China ROM via ro.miui.region / incremental build code (e.g. 4.0.2.0.XPQCNXM.D02)
 cs_cn_push_is_cn_rom() {
   _cs_reg=$(cs_getprop "ro.miui.region" | tr '[:lower:]' '[:upper:]')
@@ -156,16 +173,65 @@ cs_cn_push_state_get() {
   awk -F '=' -v k="$_cs_csg_k" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$CS_CN_PUSH_STATE_FILE" 2>/dev/null || true
 }
 
+# Query current bgControl value for a package in PowerKeeper's userTable (returns empty if no row)
+_cs_cnp_pk_query_bg() {
+  _cs_pq_pkg=$1
+  _cs_pq_out=$(_cs_cnp_content_root query --uri "$CS_PK_USER_TABLE_URI" \
+    --projection bgControl \
+    --where "pkgName='${_cs_pq_pkg}' AND userId=0" || true)
+  printf '%s\n' "$_cs_pq_out" | sed -n 's/.*bgControl=\([^,[:space:]]*\).*/\1/p' | head -n 1
+}
+
+# Set bgControl=noRestrict in PowerKeeper's authoritative userTable (update existing row or insert)
+_cs_cnp_pk_set_norestrict() {
+  _cs_ps_pkg=$1
+  _cs_ps_cur=$2
+  if [ -n "$_cs_ps_cur" ]; then
+    _cs_cnp_content_root update --uri "$CS_PK_USER_TABLE_URI" \
+      --where "pkgName='${_cs_ps_pkg}' AND userId=0" \
+      --bind bgControl:s:noRestrict >/dev/null
+  else
+    _cs_cnp_content_root insert --uri "$CS_PK_USER_TABLE_URI" \
+      --bind "pkgName:s:${_cs_ps_pkg}" \
+      --bind "userId:i:0" \
+      --bind "bgControl:s:noRestrict" \
+      --bind "bgDelayMin:i:-2" >/dev/null
+  fi
+}
+
 cs_cn_push_rollback() {
   [ -r "$CS_CN_PUSH_STATE_FILE" ] || {
     cs_state_set "CN_PUSH_STATUS" "disabled"
     return 0
   }
 
+  _cs_rb_pk=$(cs_cn_push_state_get "PK_BACKUP")
   _cs_rb_millet=$(cs_cn_push_state_get "ADDED_MILLET")
   _cs_rb_idle=$(cs_cn_push_state_get "ADDED_IDLE")
   _cs_rb_greezer=$(cs_cn_push_state_get "DISABLED_GREEZER")
 
+  # 1. Restore PowerKeeper userTable exact original bgControl rows
+  if [ -n "$_cs_rb_pk" ]; then
+    _cs_old_ifs=$IFS
+    IFS=','
+    for _cs_entry in $_cs_rb_pk; do
+      IFS=$_cs_old_ifs
+      [ -n "$_cs_entry" ] || continue
+      _cs_rpkg=${_cs_entry%%:*}
+      _cs_rorig=${_cs_entry#*:}
+      if [ "$_cs_rorig" = "__INSERTED__" ]; then
+        _cs_cnp_content_root delete --uri "$CS_PK_USER_TABLE_URI" \
+          --where "pkgName='${_cs_rpkg}' AND userId=0" >/dev/null || true
+      elif [ -n "$_cs_rorig" ]; then
+        _cs_cnp_content_root update --uri "$CS_PK_USER_TABLE_URI" \
+          --where "pkgName='${_cs_rpkg}' AND userId=0" \
+          --bind "bgControl:s:${_cs_rorig}" >/dev/null || true
+      fi
+    done
+    IFS=$_cs_old_ifs
+  fi
+
+  # 2. Remove CoreSurface-added entries from MILLET_NO_RESTRICT_APP (preserve all user apps)
   if [ -n "$_cs_rb_millet" ]; then
     _cs_cur_m=$(_cs_cnp_run_cmd settings --user 0 get system MILLET_NO_RESTRICT_APP | head -n 1 | tr -d '\r')
     _cs_new_m="$_cs_cur_m"
@@ -186,6 +252,7 @@ cs_cn_push_rollback() {
     fi
   fi
 
+  # 3. Remove CoreSurface-added entries from DeviceIdle whitelist
   if [ -n "$_cs_rb_idle" ]; then
     _cs_old_ifs=$IFS
     IFS=','
@@ -197,17 +264,18 @@ cs_cn_push_rollback() {
     IFS=$_cs_old_ifs
   fi
 
+  # 4. Re-enable Greezer GMS limiter if CoreSurface disabled it
   if [ "$_cs_rb_greezer" = "1" ]; then
     _cs_cnp_run_cmd dumpsys greezer IM GMS enable >/dev/null || true
   fi
 
   rm -f "$CS_CN_PUSH_STATE_FILE" 2>/dev/null || true
   cs_state_set "CN_PUSH_STATUS" "disabled"
-  cs_log "CN Push Fix: rolled back MILLET_NO_RESTRICT_APP, Greezer GMS limiter & DeviceIdle whitelist cleanly."
+  cs_log "CN Push Fix: rolled back PowerKeeper userTable, MILLET_NO_RESTRICT_APP, Greezer & DeviceIdle cleanly."
   return 0
 }
 
-# Apply or rollback Deep-Sleep-Safe CN ROM Real-Time Push Fix.
+# Apply or rollback Root-Authoritative, Deep-Sleep-Safe CN ROM Real-Time Push Fix.
 # Usage: cs_cn_push_sync [force_0_or_1]
 cs_cn_push_sync() {
   _cs_cps_force=${1:-0}
@@ -231,12 +299,45 @@ cs_cn_push_sync() {
     return 0
   fi
 
+  # Core GMS push stack:
+  # - com.google.android.gms: FCM/MCS socket (mtalk.google.com:5228)
+  # - com.google.android.gsf: Google Services Framework
+  # - com.android.vending: Master switch for PowerKeeper GmsObserver (`gms_wall` firewall + DNS blocker!)
   _cs_targets="com.google.android.gms"
   if cs_cn_push_pkg_installed "com.google.android.gsf"; then
-    _cs_targets="com.google.android.gms,com.google.android.gsf"
+    _cs_targets="${_cs_targets},com.google.android.gsf"
+  fi
+  if cs_cn_push_pkg_installed "com.android.vending"; then
+    _cs_targets="${_cs_targets},com.android.vending"
   fi
 
-  # 1. Preserve all user entries in Settings.System.MILLET_NO_RESTRICT_APP and append GMS/GSF
+  # 1. Root-Authoritative PowerKeeper userTable update (prevents PowerKeeper from erasing GMS
+  #    and disables gms_wall firewall via com.android.vending=noRestrict)
+  _cs_pk_bak=$(cs_cn_push_state_get "PK_BACKUP")
+  _cs_pk_ok=0
+  _cs_old_ifs=$IFS
+  IFS=','
+  for _cs_tp in $_cs_targets; do
+    IFS=$_cs_old_ifs
+    _cs_cur_bg=$(_cs_cnp_pk_query_bg "$_cs_tp")
+    if [ "$_cs_cur_bg" = "noRestrict" ]; then
+      _cs_pk_ok=1
+    else
+      if _cs_cnp_pk_set_norestrict "$_cs_tp" "$_cs_cur_bg"; then
+        _cs_pk_ok=1
+        case ",$_cs_pk_bak," in
+          *",${_cs_tp}:"*) ;;
+          *)
+            _cs_bak_val="${_cs_cur_bg:-__INSERTED__}"
+            _cs_pk_bak=$(cs_cn_push_csv_add "$_cs_pk_bak" "${_cs_tp}:${_cs_bak_val}")
+            ;;
+        esac
+      fi
+    fi
+  done
+  IFS=$_cs_old_ifs
+
+  # 2. Sync Settings.System.MILLET_NO_RESTRICT_APP immediately (preserving all existing user apps)
   _cs_cur_m=$(_cs_cnp_run_cmd settings --user 0 get system MILLET_NO_RESTRICT_APP | head -n 1 | tr -d '\r')
   _cs_new_m="$_cs_cur_m"
   _cs_added_m=$(cs_cn_push_state_get "ADDED_MILLET")
@@ -260,13 +361,13 @@ cs_cn_push_sync() {
     _cs_millet_ok=1
   fi
 
-  # 2. Disable ONLY HyperOS China Greezer's explicit GMS quick-freeze limiter (Deep Sleep stays 100% ON)
+  # 3. Disable ONLY HyperOS China Greezer's explicit GMS quick-freeze limiter (Deep Sleep stays 100% ON)
   _cs_greezer_ok=0
   if _cs_cnp_run_cmd dumpsys greezer IM GMS disable >/dev/null; then
     _cs_greezer_ok=1
   fi
 
-  # 3. Ensure GMS/GSF are in native Android DeviceIdle whitelist (identical to Global/ID ROM)
+  # 4. Ensure GMS/GSF/Vending are in native Android DeviceIdle whitelist (identical to Global/ID ROM)
   _cs_idle_list=$(_cs_cnp_run_cmd dumpsys deviceidle whitelist || true)
   _cs_added_i=$(cs_cn_push_state_get "ADDED_IDLE")
   _cs_idle_ok=0
@@ -288,6 +389,7 @@ cs_cn_push_sync() {
   if [ -d "$CS_STATE_DIR" ] || mkdir -p "$CS_STATE_DIR" 2>/dev/null; then
     _cs_st_tmp="${CS_CN_PUSH_STATE_FILE}.tmp.$$"
     {
+      printf 'PK_BACKUP=%s\n' "$_cs_pk_bak"
       printf 'ADDED_MILLET=%s\n' "$_cs_added_m"
       printf 'ADDED_IDLE=%s\n' "$_cs_added_i"
       printf 'DISABLED_GREEZER=%s\n' "$_cs_greezer_ok"
@@ -295,9 +397,9 @@ cs_cn_push_sync() {
     mv -f "$_cs_st_tmp" "$CS_CN_PUSH_STATE_FILE"
   fi
 
-  if [ "$_cs_millet_ok" = "1" ] || [ "$_cs_greezer_ok" = "1" ] || [ "$_cs_idle_ok" = "1" ]; then
+  if [ "$_cs_pk_ok" = "1" ] || [ "$_cs_millet_ok" = "1" ] || [ "$_cs_greezer_ok" = "1" ] || [ "$_cs_idle_ok" = "1" ]; then
     cs_state_set "CN_PUSH_STATUS" "active"
-    cs_log "CN Push Fix (force=${_cs_cps_force}): real-time FCM active (millet=${_cs_millet_ok}, greezer=${_cs_greezer_ok}, idle=${_cs_idle_ok}; Deep Sleep preserved)."
+    cs_log "CN Push Fix (force=${_cs_cps_force}): real-time FCM active (powerkeeper_db=${_cs_pk_ok}, millet=${_cs_millet_ok}, greezer=${_cs_greezer_ok}, idle=${_cs_idle_ok}; Deep Sleep preserved)."
   else
     cs_state_set "CN_PUSH_STATUS" "skipped"
   fi

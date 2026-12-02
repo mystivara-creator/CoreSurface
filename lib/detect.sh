@@ -537,26 +537,39 @@ cs_resolve_features() {
     1|auto) EFF_FEAT_AOD_UNLOCK="1" ;;
   esac
 
-  # Flagship Audio & Speaker Enhancement: ON across all non-passthrough tiers (0 GPU/RAM penalty)
+  # Flagship Audio & Speaker Enhancement:
+  # Smart hardware-aware auto: ON on Pro/Flagship-detected hardware; safely OFF (Optional) on Lite-detected devices
+  # even if user chooses Max Flagship visual tier (can still be enabled explicitly with 1).
   case "$CFG_FEAT_FLAGSHIP_AUDIO" in
-    1|auto) EFF_FEAT_FLAGSHIP_AUDIO="1" ;;
+    1) EFF_FEAT_FLAGSHIP_AUDIO="1" ;;
+    auto)
+      if [ "${CS_DETECTED_TIER:-low}" != "low" ] && [ "$CS_EFF_TIER" != "low" ]; then
+        EFF_FEAT_FLAGSHIP_AUDIO="1"
+      fi
+      ;;
   esac
 
-  # Flagship Exclusive Porting Suite (AI Image Engine, Video Toolbox, Dynamic Font Anim, Wild Boost, Live Photo):
-  # ON in Balanced Pro & Max Flagship (OFF in Lite unless explicitly enabled)
+  # Flagship Exclusive Porting Suite (Video Toolbox, Dynamic Font Anim, Wild Boost, Live Photo):
+  # Smart hardware-aware auto: ON only when hardware is Pro/Flagship-detected AND active tier is non-Lite.
   case "$CFG_FEAT_FLAGSHIP_SUITE" in
     1) EFF_FEAT_FLAGSHIP_SUITE="1" ;;
     auto)
-      if [ "$CS_EFF_TIER" != "low" ]; then
+      if [ "${CS_DETECTED_TIER:-low}" != "low" ] && [ "$CS_EFF_TIER" != "low" ]; then
         EFF_FEAT_FLAGSHIP_SUITE="1"
       fi
       ;;
   esac
 
-  # Hardware-Verified Camera Pro Engine: ON across all non-passthrough tiers
-  # (Parallel Processing is strictly RAM-gated >= 5.5GB & non-Lite inside xml_patcher/props)
+  # Hardware-Verified Camera Pro Engine:
+  # Smart hardware-aware auto: ON on Pro/Flagship-detected hardware; safely OFF (Optional) on Lite-detected devices
+  # unless explicitly toggled ON (1).
   case "$CFG_FEAT_CAMERA_PRO" in
-    1|auto) EFF_FEAT_CAMERA_PRO="1" ;;
+    1) EFF_FEAT_CAMERA_PRO="1" ;;
+    auto)
+      if [ "${CS_DETECTED_TIER:-low}" != "low" ] && [ "$CS_EFF_TIER" != "low" ]; then
+        EFF_FEAT_CAMERA_PRO="1"
+      fi
+      ;;
   esac
 
   # Dual-Support Leica Camera Bridge & Crash Inspector (0 KB daemon): ON unless explicitly disabled

@@ -122,7 +122,7 @@ cs_module_version() {
       fi
     done < "$MODDIR/module.prop"
   fi
-  printf '%s' "${_cs_mv:-v1.6.0}"
+  printf '%s' "${_cs_mv:-v1.6.1}"
 }
 
 cs_clear_legacy_overrides() {

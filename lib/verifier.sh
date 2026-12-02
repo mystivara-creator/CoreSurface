@@ -440,8 +440,14 @@ cs_verifier_run() {
   _cs_v_hz=$CS_VF_RESULT
   cs_verify_feature "FEAT_FLAGSHIP_AUDIO" "$CFG_FEAT_FLAGSHIP_AUDIO" "$EFF_FEAT_FLAGSHIP_AUDIO"
   _cs_v_audio=$CS_VF_RESULT
+  if [ "${CFG_FEAT_FLAGSHIP_AUDIO:-auto}" = "auto" ] && [ "${EFF_FEAT_FLAGSHIP_AUDIO:-0}" != "1" ] && [ "${CS_EFF_TIER:-low}" != "motion_only" ]; then
+    _cs_v_audio="auto_skipped"
+  fi
   cs_verify_feature "FEAT_FLAGSHIP_SUITE" "$CFG_FEAT_FLAGSHIP_SUITE" "$EFF_FEAT_FLAGSHIP_SUITE"
   _cs_v_suite=$CS_VF_RESULT
+  if [ "${CFG_FEAT_FLAGSHIP_SUITE:-auto}" = "auto" ] && [ "${EFF_FEAT_FLAGSHIP_SUITE:-0}" != "1" ] && [ "${CS_EFF_TIER:-low}" != "motion_only" ]; then
+    _cs_v_suite="auto_skipped"
+  fi
 
   # Honest Camera Pro Engine & Leica Bridge verification
   _cs_v_cam_pro="skipped"
@@ -449,6 +455,8 @@ cs_verifier_run() {
     _cs_v_cam_pro="disabled"
   elif [ "${CS_CAM_LEICA_SOURCE:-none}" = "native" ] || [ "${CS_EFF_TIER:-low}" = "motion_only" ]; then
     _cs_v_cam_pro="native_passthrough"
+  elif [ "${CFG_FEAT_CAMERA_PRO:-auto}" = "auto" ] && [ "${EFF_FEAT_CAMERA_PRO:-0}" != "1" ]; then
+    _cs_v_cam_pro="auto_skipped"
   elif [ "${EFF_FEAT_CAMERA_PRO:-0}" = "1" ]; then
     cs_verify_xml_tag_feature "${CFG_FEAT_CAMERA_PRO:-auto}" "${EFF_FEAT_CAMERA_PRO:-0}" '<bool name="support_camera_shutter_sound_control">true</bool>'
     _cs_v_cam_xml=$CS_XT_RESULT

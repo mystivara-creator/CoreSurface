@@ -136,6 +136,10 @@ function renderVerifyPill(featKey, status, isPending, extraLabel) {
       el.classList.add('v-warn');
       el.textContent = 'GMS Not Installed';
       break;
+    case 'auto_skipped':
+      el.classList.add('v-neutral');
+      el.textContent = 'Auto · Optional (OFF)';
+      break;
     case 'auto_reverted':
       el.classList.add('v-danger');
       el.textContent = 'Auto-Reverted';
@@ -281,7 +285,7 @@ async function refreshStatus() {
     setSegmentValue('FEAT_AD_GUARD', kv.eff_feat_ad_guard === '1' ? '1' : '0');
     setSegmentValue('FEAT_CN_PUSH_FIX', kv.cfg_feat_cn_push_fix === '0' ? '0' : '1');
     setSegmentValue('FEAT_HAPTIC_PRO', kv.cfg_feat_haptic_pro === '0' ? '0' : '1');
-    setSegmentValue('FEAT_CAMERA_PRO', kv.cfg_feat_camera_pro === '0' ? '0' : '1');
+    setSegmentValue('FEAT_CAMERA_PRO', kv.eff_feat_camera_pro === '1' ? '1' : '0');
     setSegmentValue('FEAT_LEICA_BRIDGE', kv.cfg_feat_leica_bridge === '0' ? '0' : '1');
 
     const camCapsCount = kv.cam_pro_cap_count || '1';
