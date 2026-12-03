@@ -121,11 +121,23 @@ cs_cn_push_is_cn_rom() {
 
 cs_cn_push_pkg_installed() {
   _cs_cpi_pkg=$1
+  # 1. Fast, Binder-free check via /data/system/packages.list (immune to Android 17 Failed transaction)
+  _cs_cpi_plist=${CORESURFACE_PACKAGES_LIST:-/data/system/packages.list}
+  if [ -r "$_cs_cpi_plist" ]; then
+    if grep -q "^${_cs_cpi_pkg}[[:space:]]" "$_cs_cpi_plist" 2>/dev/null; then
+      return 0
+    fi
+  fi
+  # 2. Standard pm path check (for non-root test harnesses or when packages.list is absent)
   _cs_cpi_out=$(_cs_cnp_run_cmd pm path "$_cs_cpi_pkg" || true)
   case "$_cs_cpi_out" in
     package:*) return 0 ;;
-    *) return 1 ;;
   esac
+  # 3. Root PowerKeeper userTable existence check
+  if [ -n "$(_cs_cnp_pk_query_bg "$_cs_cpi_pkg")" ]; then
+    return 0
+  fi
+  return 1
 }
 
 cs_cn_push_csv_has() {
