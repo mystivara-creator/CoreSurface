@@ -35,7 +35,20 @@ _cs_ad_is_binder_err() {
   esac
 }
 
-# Execute `pm ...` or `cmd ...` across Android 15/16 KernelSU Binder contexts.
+_cs_ad_quote_cmd() {
+  _cs_aq_out=""
+  for _cs_aq_a in "$@"; do
+    _cs_aq_q=$(printf '%s' "$_cs_aq_a" | sed "s/'/'\\\\''/g")
+    if [ -z "$_cs_aq_out" ]; then
+      _cs_aq_out="'${_cs_aq_q}'"
+    else
+      _cs_aq_out="${_cs_aq_out} '${_cs_aq_q}'"
+    fi
+  done
+  printf '%s' "$_cs_aq_out"
+}
+
+# Execute `pm ...` or `cmd ...` across Android 15/16/17 KernelSU Binder contexts.
 # Sets: CS_AD_EXEC_OUT. Returns 0 on clean execution, 1 on Binder/service error, 127 if binary missing.
 _cs_ad_exec_bin() {
   _cs_aeb_bin=$1
@@ -66,7 +79,8 @@ _cs_ad_exec_bin() {
   fi
 
   if command -v su >/dev/null 2>&1; then
-    CS_AD_EXEC_OUT=$(su 2000 -c "$_cs_aeb_bin $*" </dev/null 2>&1)
+    _cs_aeb_qcmd=$(_cs_ad_quote_cmd "$_cs_aeb_bin" "$@")
+    CS_AD_EXEC_OUT=$(su 2000 -c "$_cs_aeb_qcmd" </dev/null 2>&1)
     _cs_aeb_rc=$?
     if [ "$_cs_aeb_rc" -eq 0 ] && ! _cs_ad_is_binder_err "$CS_AD_EXEC_OUT"; then
       return 0
@@ -75,7 +89,7 @@ _cs_ad_exec_bin() {
       return 0
     fi
 
-    CS_AD_EXEC_OUT=$(su --context u:r:shell:s0 2000 -c "$_cs_aeb_bin $*" </dev/null 2>&1)
+    CS_AD_EXEC_OUT=$(su --context u:r:shell:s0 2000 -c "$_cs_aeb_qcmd" </dev/null 2>&1)
     _cs_aeb_rc=$?
     if [ "$_cs_aeb_rc" -eq 0 ] && ! _cs_ad_is_binder_err "$CS_AD_EXEC_OUT"; then
       return 0
@@ -343,25 +357,37 @@ cs_ad_guard_sync_pkgs() {
   _cs_ag_disabled=0
   _cs_ag_binder_err=0
 
+  _cs_ag_plist=${CORESURFACE_PACKAGES_LIST:-/data/system/packages.list}
   for _cs_apkg in $CS_AD_TARGET_PKGS; do
-    if ! _cs_ad_exec_bin pm path "$_cs_apkg"; then
-      _cs_ag_binder_err=1
-      break
+    _cs_ag_present=0
+    if [ -r "$_cs_ag_plist" ]; then
+      if grep -q "^${_cs_apkg}[[:space:]]" "$_cs_ag_plist" 2>/dev/null; then
+        _cs_ag_present=1
+      else
+        continue
+      fi
     fi
-    case "$CS_AD_EXEC_OUT" in
-      package:*)
-        _cs_ag_found=$((_cs_ag_found + 1))
-        if _cs_ad_exec_bin pm disable-user --user 0 "$_cs_apkg"; then
-          _cs_ad_record_pkg "$_cs_apkg"
-          _cs_ag_disabled=$((_cs_ag_disabled + 1))
-          # Optional fail-soft network restriction so system apps cannot wake MSA
-          _cs_ad_exec_bin cmd connectivity set-package-networking-enabled false "$_cs_apkg" || true
-        else
-          _cs_ag_binder_err=1
-          break
-        fi
-        ;;
-    esac
+    if [ "$_cs_ag_present" -eq 0 ]; then
+      if ! _cs_ad_exec_bin pm path "$_cs_apkg"; then
+        _cs_ag_binder_err=1
+        break
+      fi
+      case "$CS_AD_EXEC_OUT" in
+        package:*) _cs_ag_present=1 ;;
+      esac
+    fi
+    if [ "$_cs_ag_present" -eq 1 ]; then
+      _cs_ag_found=$((_cs_ag_found + 1))
+      if _cs_ad_exec_bin pm disable-user --user 0 "$_cs_apkg"; then
+        _cs_ad_record_pkg "$_cs_apkg"
+        _cs_ag_disabled=$((_cs_ag_disabled + 1))
+        # Optional fail-soft network restriction so system apps cannot wake MSA
+        _cs_ad_exec_bin cmd connectivity set-package-networking-enabled false "$_cs_apkg" || true
+      else
+        _cs_ag_binder_err=1
+        break
+      fi
+    fi
   done
 
   if [ "$_cs_ag_binder_err" -eq 1 ]; then

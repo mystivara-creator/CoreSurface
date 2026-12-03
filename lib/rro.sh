@@ -200,7 +200,12 @@ _cs_rro_cmd_overlay() {
   fi
 
   if command -v su >/dev/null 2>&1; then
-    _cs_rc_out=$(su 2000 -c "cmd overlay $*" </dev/null 2>&1)
+    _cs_rc_qcmd="cmd overlay"
+    for _cs_rc_a in "$@"; do
+      _cs_rc_qa=$(printf '%s' "$_cs_rc_a" | sed "s/'/'\\\\''/g")
+      _cs_rc_qcmd="${_cs_rc_qcmd} '${_cs_rc_qa}'"
+    done
+    _cs_rc_out=$(su 2000 -c "$_cs_rc_qcmd" </dev/null 2>&1)
     _cs_rc_st=$?
     _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
     if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
@@ -208,7 +213,7 @@ _cs_rro_cmd_overlay() {
       return 0
     fi
 
-    _cs_rc_out=$(su --context u:r:shell:s0 2000 -c "cmd overlay $*" </dev/null 2>&1)
+    _cs_rc_out=$(su --context u:r:shell:s0 2000 -c "$_cs_rc_qcmd" </dev/null 2>&1)
     _cs_rc_st=$?
     _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
     if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then

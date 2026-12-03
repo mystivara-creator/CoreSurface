@@ -34,7 +34,7 @@ _cs_cnp_find_busybox() {
 
 _cs_cnp_is_err() {
   case "$1" in
-    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*)
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*|*"Could not find provider"*)
       return 0
       ;;
     *)
@@ -43,7 +43,20 @@ _cs_cnp_is_err() {
   esac
 }
 
-# Android 15/16/17 Binder-safe command runner for settings / dumpsys / pm
+_cs_cnp_quote_cmd() {
+  _cs_qc_out=""
+  for _cs_qc_a in "$@"; do
+    _cs_qc_q=$(printf '%s' "$_cs_qc_a" | sed "s/'/'\\\\''/g")
+    if [ -z "$_cs_qc_out" ]; then
+      _cs_qc_out="'${_cs_qc_q}'"
+    else
+      _cs_qc_out="${_cs_qc_out} '${_cs_qc_q}'"
+    fi
+  done
+  printf '%s' "$_cs_qc_out"
+}
+
+# Android 15/16/17 Binder-safe command runner for settings / dumpsys / pm / cmd
 _cs_cnp_run_cmd() {
   _cs_cr_bin=$1
   shift
@@ -67,13 +80,14 @@ _cs_cnp_run_cmd() {
   fi
 
   if command -v su >/dev/null 2>&1; then
-    _cs_cr_out=$(su 2000 -c "$_cs_cr_bin $*" </dev/null 2>&1)
+    _cs_cr_qcmd=$(_cs_cnp_quote_cmd "$_cs_cr_bin" "$@")
+    _cs_cr_out=$(su 2000 -c "$_cs_cr_qcmd" </dev/null 2>&1)
     _cs_cr_rc=$?
     if [ "$_cs_cr_rc" -eq 0 ] && ! _cs_cnp_is_err "$_cs_cr_out"; then
       printf '%s\n' "$_cs_cr_out"
       return 0
     fi
-    _cs_cr_out=$(su --context u:r:shell:s0 2000 -c "$_cs_cr_bin $*" </dev/null 2>&1)
+    _cs_cr_out=$(su --context u:r:shell:s0 2000 -c "$_cs_cr_qcmd" </dev/null 2>&1)
     _cs_cr_rc=$?
     if [ "$_cs_cr_rc" -eq 0 ] && ! _cs_cnp_is_err "$_cs_cr_out"; then
       printf '%s\n' "$_cs_cr_out"
@@ -185,30 +199,62 @@ cs_cn_push_state_get() {
   awk -F '=' -v k="$_cs_csg_k" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$CS_CN_PUSH_STATE_FILE" 2>/dev/null || true
 }
 
-# Query current bgControl value for a package in PowerKeeper's userTable (returns empty if no row)
+# Query current bgControl value for a package in PowerKeeper's userTable (returns empty if no row).
+# Retries once after a short delay if PowerKeeper's provider is still binding right after boot.
 _cs_cnp_pk_query_bg() {
   _cs_pq_pkg=$1
-  _cs_pq_out=$(_cs_cnp_content_root query --uri "$CS_PK_USER_TABLE_URI" \
+  if _cs_pq_out=$(_cs_cnp_content_root query --uri "$CS_PK_USER_TABLE_URI" \
     --projection bgControl \
-    --where "pkgName='${_cs_pq_pkg}' AND userId=0" || true)
-  printf '%s\n' "$_cs_pq_out" | sed -n 's/.*bgControl=\([^,[:space:]]*\).*/\1/p' | head -n 1
+    --where "pkgName='${_cs_pq_pkg}' AND userId=0"); then
+    printf '%s\n' "$_cs_pq_out" | sed -n 's/.*bgControl=\([^,[:space:]]*\).*/\1/p' | head -n 1
+    return 0
+  fi
+  _cs_pq_delay=${CORESURFACE_PK_RETRY_DELAY:-2}
+  if [ "$_cs_pq_delay" -gt 0 ] 2>/dev/null; then
+    sleep "$_cs_pq_delay" 2>/dev/null || true
+  fi
+  if _cs_pq_out=$(_cs_cnp_content_root query --uri "$CS_PK_USER_TABLE_URI" \
+    --projection bgControl \
+    --where "pkgName='${_cs_pq_pkg}' AND userId=0"); then
+    printf '%s\n' "$_cs_pq_out" | sed -n 's/.*bgControl=\([^,[:space:]]*\).*/\1/p' | head -n 1
+    return 0
+  fi
+  return 1
 }
 
-# Set bgControl=noRestrict in PowerKeeper's authoritative userTable (update existing row or insert)
+# Set bgControl=noRestrict in PowerKeeper's authoritative userTable and verify via read-back.
 _cs_cnp_pk_set_norestrict() {
   _cs_ps_pkg=$1
   _cs_ps_cur=$2
   if [ -n "$_cs_ps_cur" ]; then
     _cs_cnp_content_root update --uri "$CS_PK_USER_TABLE_URI" \
       --where "pkgName='${_cs_ps_pkg}' AND userId=0" \
-      --bind bgControl:s:noRestrict >/dev/null
-  else
-    _cs_cnp_content_root insert --uri "$CS_PK_USER_TABLE_URI" \
-      --bind "pkgName:s:${_cs_ps_pkg}" \
-      --bind "userId:i:0" \
-      --bind "bgControl:s:noRestrict" \
-      --bind "bgDelayMin:i:-2" >/dev/null
+      --bind bgControl:s:noRestrict >/dev/null || true
+    _cs_ps_ver=$(_cs_cnp_pk_query_bg "$_cs_ps_pkg" || true)
+    [ "$_cs_ps_ver" = "noRestrict" ] && return 0
   fi
+  _cs_cnp_content_root insert --uri "$CS_PK_USER_TABLE_URI" \
+    --bind "pkgName:s:${_cs_ps_pkg}" \
+    --bind "userId:i:0" \
+    --bind "bgControl:s:noRestrict" \
+    --bind "bgDelayMin:i:-2" >/dev/null || return 1
+  _cs_ps_ver=$(_cs_cnp_pk_query_bg "$_cs_ps_pkg" || true)
+  [ "$_cs_ps_ver" = "noRestrict" ]
+}
+
+_cs_cnp_appops_get() {
+  _cs_aog_pkg=$1
+  _cs_aog_op=$2
+  _cs_aog_out=$(_cs_cnp_run_cmd cmd appops get --user 0 "$_cs_aog_pkg" "$_cs_aog_op" || true)
+  printf '%s\n' "$_cs_aog_out" | awk -v op="$_cs_aog_op" '
+    index($0, op ":") > 0 {
+      s = $0
+      sub(/^.*:[[:space:]]*/, "", s)
+      sub(/[;[:space:]].*$/, "", s)
+      print s
+      exit
+    }
+  '
 }
 
 cs_cn_push_rollback() {
@@ -221,6 +267,7 @@ cs_cn_push_rollback() {
   _cs_rb_millet=$(cs_cn_push_state_get "ADDED_MILLET")
   _cs_rb_idle=$(cs_cn_push_state_get "ADDED_IDLE")
   _cs_rb_greezer=$(cs_cn_push_state_get "DISABLED_GREEZER")
+  _cs_rb_appops=$(cs_cn_push_state_get "APPOPS_BACKUP")
 
   # 1. Restore PowerKeeper userTable exact original bgControl rows
   if [ -n "$_cs_rb_pk" ]; then
@@ -281,9 +328,25 @@ cs_cn_push_rollback() {
     _cs_cnp_run_cmd dumpsys greezer IM GMS enable >/dev/null || true
   fi
 
+  # 5. Restore original GMS AppOps background mode if changed
+  if [ -n "$_cs_rb_appops" ]; then
+    _cs_old_ifs=$IFS
+    IFS=','
+    for _cs_aoe in $_cs_rb_appops; do
+      IFS=$_cs_old_ifs
+      [ -n "$_cs_aoe" ] || continue
+      _cs_ao_op=${_cs_aoe%%:*}
+      _cs_ao_mode=${_cs_aoe#*:}
+      if [ -n "$_cs_ao_op" ] && [ -n "$_cs_ao_mode" ]; then
+        _cs_cnp_run_cmd cmd appops set --user 0 com.google.android.gms "$_cs_ao_op" "$_cs_ao_mode" >/dev/null || true
+      fi
+    done
+    IFS=$_cs_old_ifs
+  fi
+
   rm -f "$CS_CN_PUSH_STATE_FILE" 2>/dev/null || true
   cs_state_set "CN_PUSH_STATUS" "disabled"
-  cs_log "CN Push Fix: rolled back PowerKeeper userTable, MILLET_NO_RESTRICT_APP, Greezer & DeviceIdle cleanly."
+  cs_log "CN Push Fix: rolled back PowerKeeper userTable, MILLET_NO_RESTRICT_APP, Greezer, AppOps & DeviceIdle cleanly."
   return 0
 }
 
@@ -323,20 +386,25 @@ cs_cn_push_sync() {
     _cs_targets="${_cs_targets},com.android.vending"
   fi
 
-  # 1. Root-Authoritative PowerKeeper userTable update (prevents PowerKeeper from erasing GMS
-  #    and disables gms_wall firewall via com.android.vending=noRestrict)
+  # 1. Root-Authoritative PowerKeeper userTable update with strict read-back verification
+  #    (prevents PowerKeeper from erasing GMS and disables gms_wall via com.android.vending=noRestrict)
   _cs_pk_bak=$(cs_cn_push_state_get "PK_BACKUP")
   _cs_pk_ok=0
+  _cs_pk_verified=0
+  _cs_pk_total=0
   _cs_old_ifs=$IFS
   IFS=','
   for _cs_tp in $_cs_targets; do
     IFS=$_cs_old_ifs
-    _cs_cur_bg=$(_cs_cnp_pk_query_bg "$_cs_tp")
+    _cs_pk_total=$((_cs_pk_total + 1))
+    _cs_cur_bg=$(_cs_cnp_pk_query_bg "$_cs_tp" || true)
     if [ "$_cs_cur_bg" = "noRestrict" ]; then
       _cs_pk_ok=1
+      _cs_pk_verified=$((_cs_pk_verified + 1))
     else
       if _cs_cnp_pk_set_norestrict "$_cs_tp" "$_cs_cur_bg"; then
         _cs_pk_ok=1
+        _cs_pk_verified=$((_cs_pk_verified + 1))
         case ",$_cs_pk_bak," in
           *",${_cs_tp}:"*) ;;
           *)
@@ -398,20 +466,42 @@ cs_cn_push_sync() {
   done
   IFS=$_cs_old_ifs
 
+  # 5. Ensure Android AppOps never blocks GMS background FCM delivery (fail-soft, reversible)
+  _cs_ao_bak=$(cs_cn_push_state_get "APPOPS_BACKUP")
+  _cs_ao_ok=0
+  for _cs_aop in RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND; do
+    _cs_ao_cur=$(_cs_cnp_appops_get "com.google.android.gms" "$_cs_aop")
+    if [ "$_cs_ao_cur" = "allow" ]; then
+      _cs_ao_ok=1
+    elif [ -n "$_cs_ao_cur" ]; then
+      if _cs_cnp_run_cmd cmd appops set --user 0 com.google.android.gms "$_cs_aop" allow >/dev/null; then
+        _cs_ao_ok=1
+        case ",$_cs_ao_bak," in
+          *",${_cs_aop}:"*) ;;
+          *) _cs_ao_bak=$(cs_cn_push_csv_add "$_cs_ao_bak" "${_cs_aop}:${_cs_ao_cur}") ;;
+        esac
+      fi
+    fi
+  done
+
   if [ -d "$CS_STATE_DIR" ] || mkdir -p "$CS_STATE_DIR" 2>/dev/null; then
     _cs_st_tmp="${CS_CN_PUSH_STATE_FILE}.tmp.$$"
-    {
+    if {
       printf 'PK_BACKUP=%s\n' "$_cs_pk_bak"
       printf 'ADDED_MILLET=%s\n' "$_cs_added_m"
       printf 'ADDED_IDLE=%s\n' "$_cs_added_i"
       printf 'DISABLED_GREEZER=%s\n' "$_cs_greezer_ok"
-    } > "$_cs_st_tmp"
-    mv -f "$_cs_st_tmp" "$CS_CN_PUSH_STATE_FILE"
+      printf 'APPOPS_BACKUP=%s\n' "$_cs_ao_bak"
+    } > "$_cs_st_tmp" 2>/dev/null && [ -s "$_cs_st_tmp" ]; then
+      mv -f "$_cs_st_tmp" "$CS_CN_PUSH_STATE_FILE"
+    else
+      rm -f "$_cs_st_tmp" 2>/dev/null || true
+    fi
   fi
 
   if [ "$_cs_pk_ok" = "1" ] || [ "$_cs_millet_ok" = "1" ] || [ "$_cs_greezer_ok" = "1" ] || [ "$_cs_idle_ok" = "1" ]; then
     cs_state_set "CN_PUSH_STATUS" "active"
-    cs_log "CN Push Fix (force=${_cs_cps_force}): real-time FCM active (powerkeeper_db=${_cs_pk_ok}, millet=${_cs_millet_ok}, greezer=${_cs_greezer_ok}, idle=${_cs_idle_ok}; Deep Sleep preserved)."
+    cs_log "CN Push Fix (force=${_cs_cps_force}): real-time FCM active (powerkeeper_db=${_cs_pk_verified}/${_cs_pk_total}, millet=${_cs_millet_ok}, greezer=${_cs_greezer_ok}, idle=${_cs_idle_ok}, appops=${_cs_ao_ok}; Deep Sleep preserved)."
   else
     cs_state_set "CN_PUSH_STATUS" "skipped"
   fi

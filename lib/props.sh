@@ -174,21 +174,43 @@ cs_resolve_never_downgrade_level_list() {
   printf 'v:%s,c:%s,g:%s' "$_cs_nd_v" "$_cs_nd_c" "$_cs_nd_g"
 }
 
+cs_is_valid_core_range() {
+  case "${1:-}" in
+    ''|*[!0-9-]*) return 1 ;;
+    -*|*-|*--*)  return 1 ;;
+    *[0-9]-[0-9]*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 cs_apply_feat_animations() {
   [ "$EFF_FEAT_ANIMATIONS" = "1" ] || return 0
 
-  # Verified HyperOS/MIUI Control Center, Computility V1/V2 & HyperTransition flags
-  # scaled by resolved tier with strict Never-Downgrade protection.
-  # Zero-GPU-cost responsiveness props (FCB + launch optimization) apply across ALL tiers.
+  # Verified HyperOS/MIUI Control Center, Computility V1/V2 & Interruptible Parallel
+  # App Open/Close Transition Engine scaled by resolved tier with Never-Downgrade protection.
+  # Zero-GPU-cost parallel transition & RT scheduler props apply across ALL tiers so rapid
+  # open -> swipe home -> open next app never queues serially or sticks ("nyangkut"):
+  # - persist.sys.launch_response_optimization.enable: fast frame-0 launch response
+  # - ro.miui.shell_anim_enable_fcb: First-Frame / Fast-Callback in WindowManagerShell
+  # - persist.sys.transition_rt.enable: RT scheduling priority for Shell Transition threads
+  # - persist.sys.raise_anim_prio: elevate animation threads above app cold-start burst
+  # - persist.sys.bindcore_anim_enable: bind animation threads to SoC's native performance cluster
+  # - persist.sys.enable_parallel_sweep & persist.sys.hyper_transition: interruptible parallel gestures
   cs_set_prop "FEAT_ANIMATIONS" "debug.sysui.use_control_center" "1"
   cs_set_prop "FEAT_ANIMATIONS" "persist.sys.launch_response_optimization.enable" "true"
   cs_set_prop "FEAT_ANIMATIONS" "ro.miui.shell_anim_enable_fcb" "true"
+  cs_set_prop "FEAT_ANIMATIONS" "persist.sys.transition_rt.enable" "true"
+  cs_set_prop "FEAT_ANIMATIONS" "persist.sys.raise_anim_prio" "true"
+  cs_set_prop "FEAT_ANIMATIONS" "persist.sys.bindcore_anim_enable" "true"
+  cs_set_prop "FEAT_ANIMATIONS" "persist.sys.enable_parallel_sweep" "true"
   # Only trim heavy HyperIsland shader pass on Lite tier; keep full compositor shaders intact on Flagship/Balanced Pro.
   if [ "${CS_EFF_TIER:-low}" = "low" ] && [ "${CS_HYPEROS_MAJOR:-0}" -ge 3 ] && [ "${CS_STOCK_DEVICE_LEVEL:-0}" -lt 3 ]; then
     cs_set_prop "FEAT_ANIMATIONS" "persist.sys.feature.island.shader" "false"
   fi
   _cs_htv=$(cs_max_uint 3 "${CS_STOCK_HYPER_TRANS_V:-0}")
   _cs_cv2=$(cs_max_uint 2026 "${CS_STOCK_COMP_V2_VER:-0}")
+  _cs_st3=$(cs_max_uint 3 "${CS_STOCK_SCHED_THREADS:-0}")
+  _cs_st2=$(cs_max_uint 2 "${CS_STOCK_SCHED_THREADS:-0}")
   case "${CS_EFF_TIER:-low}" in
     flagship)
       _cs_cpu=$(cs_max_uint 6 "${CS_STOCK_CPU_LEVEL:-0}")
@@ -207,7 +229,10 @@ cs_apply_feat_animations() {
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition_v" "$_cs_htv"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.element_transition_supported" "true"
-      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.enable_parallel_sweep" "true"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.miui_animator_sched.sched_threads" "$_cs_st3"
+      if [ -z "${CS_STOCK_SF_CORES:-}" ] && cs_is_valid_core_range "${CS_STOCK_ANIM_BIGCORES:-}"; then
+        cs_set_prop "FEAT_ANIMATIONS" "persist.sys.miui.sf_cores" "$CS_STOCK_ANIM_BIGCORES"
+      fi
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.sf_charge_anim_supported" "true"
       # Keep Recents task-card mask blur enabled on Max Flagship so HyperOS 3/4 Advanced Textures
       # renders translucent Recents cleanly (never opaque black) with fluid parallel swipe-up transitions.
@@ -236,7 +261,10 @@ cs_apply_feat_animations() {
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition_v" "$_cs_htv"
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.element_transition_supported" "true"
-      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.enable_parallel_sweep" "true"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.miui_animator_sched.sched_threads" "$_cs_st3"
+      if [ -z "${CS_STOCK_SF_CORES:-}" ] && cs_is_valid_core_range "${CS_STOCK_ANIM_BIGCORES:-}"; then
+        cs_set_prop "FEAT_ANIMATIONS" "persist.sys.miui.sf_cores" "$CS_STOCK_ANIM_BIGCORES"
+      fi
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop "FEAT_ANIMATIONS" "persist.hyper.barfollow_anim" "true"
       if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
@@ -250,6 +278,9 @@ cs_apply_feat_animations() {
         cs_set_prop "FEAT_ANIMATIONS" "ro.miui.device_level" "2"
       fi
       cs_set_prop "FEAT_ANIMATIONS" "persist.sys.deviceLevelList" "$(cs_resolve_never_downgrade_level_list 2 2)"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition" "true"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.hyper_transition_v" "$_cs_htv"
+      cs_set_prop "FEAT_ANIMATIONS" "persist.sys.miui_animator_sched.sched_threads" "$_cs_st2"
       ;;
   esac
 }
@@ -323,11 +354,19 @@ cs_reassert_computility_props() {
     esac
   fi
 
-  # 3. Re-assert active Animation & Computility V1/V2 persist.sys.* contract
+  # 3. Re-assert active Animation & Computility V1/V2 + Parallel Transition persist.sys.* contract
   [ "${EFF_FEAT_ANIMATIONS:-0}" = "1" ] || return 0
   cs_set_prop_mem_only "persist.sys.launch_response_optimization.enable" "true"
+  cs_set_prop_mem_only "persist.sys.transition_rt.enable" "true"
+  cs_set_prop_mem_only "persist.sys.raise_anim_prio" "true"
+  cs_set_prop_mem_only "persist.sys.bindcore_anim_enable" "true"
+  cs_set_prop_mem_only "persist.sys.enable_parallel_sweep" "true"
   _cs_rhtv=$(cs_max_uint 3 "${CS_STOCK_HYPER_TRANS_V:-0}")
   _cs_rcv2=$(cs_max_uint 2026 "${CS_STOCK_COMP_V2_VER:-0}")
+  _cs_rst3=$(cs_max_uint 3 "${CS_STOCK_SCHED_THREADS:-0}")
+  _cs_rst2=$(cs_max_uint 2 "${CS_STOCK_SCHED_THREADS:-0}")
+  cs_set_prop_mem_only "persist.sys.hyper_transition" "true"
+  cs_set_prop_mem_only "persist.sys.hyper_transition_v" "$_cs_rhtv"
   case "${CS_EFF_TIER:-low}" in
     flagship)
       _cs_rcpu=$(cs_max_uint 6 "${CS_STOCK_CPU_LEVEL:-0}")
@@ -340,10 +379,11 @@ cs_reassert_computility_props() {
       cs_set_prop_mem_only "persist.sys.computilityV2.devicelevel" "4"
       cs_set_prop_mem_only "persist.sys.computilityV2.version" "$_cs_rcv2"
       cs_set_prop_mem_only "persist.sys.deviceLevelList" "$(cs_resolve_never_downgrade_level_list 3 3)"
-      cs_set_prop_mem_only "persist.sys.hyper_transition" "true"
-      cs_set_prop_mem_only "persist.sys.hyper_transition_v" "$_cs_rhtv"
       cs_set_prop_mem_only "persist.sys.element_transition_supported" "true"
-      cs_set_prop_mem_only "persist.sys.enable_parallel_sweep" "true"
+      cs_set_prop_mem_only "persist.sys.miui_animator_sched.sched_threads" "$_cs_rst3"
+      if [ -z "${CS_STOCK_SF_CORES:-}" ] && cs_is_valid_core_range "${CS_STOCK_ANIM_BIGCORES:-}"; then
+        cs_set_prop_mem_only "persist.sys.miui.sf_cores" "$CS_STOCK_ANIM_BIGCORES"
+      fi
       cs_set_prop_mem_only "persist.sys.sf_charge_anim_supported" "true"
       cs_set_prop_mem_only "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop_mem_only "persist.hyper.barfollow_anim" "true"
@@ -356,7 +396,7 @@ cs_reassert_computility_props() {
           cs_set_prop_mem_only "persist.sys.device.freeform_hwui_shadow_supported" "true"
         fi
       fi
-      cs_log "Re-asserted flagship computility & visual contract (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=4) via resetprop -n."
+      cs_log "Re-asserted flagship computility & parallel animation contract (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=4, sched_threads=${_cs_rst3}) via resetprop -n."
       ;;
     balanced_pro)
       _cs_rcpu=$(cs_max_uint 4 "${CS_STOCK_CPU_LEVEL:-0}")
@@ -369,10 +409,11 @@ cs_reassert_computility_props() {
       cs_set_prop_mem_only "persist.sys.computilityV2.devicelevel" "3"
       cs_set_prop_mem_only "persist.sys.computilityV2.version" "$_cs_rcv2"
       cs_set_prop_mem_only "persist.sys.deviceLevelList" "$(cs_resolve_never_downgrade_level_list 2 3)"
-      cs_set_prop_mem_only "persist.sys.hyper_transition" "true"
-      cs_set_prop_mem_only "persist.sys.hyper_transition_v" "$_cs_rhtv"
       cs_set_prop_mem_only "persist.sys.element_transition_supported" "true"
-      cs_set_prop_mem_only "persist.sys.enable_parallel_sweep" "true"
+      cs_set_prop_mem_only "persist.sys.miui_animator_sched.sched_threads" "$_cs_rst3"
+      if [ -z "${CS_STOCK_SF_CORES:-}" ] && cs_is_valid_core_range "${CS_STOCK_ANIM_BIGCORES:-}"; then
+        cs_set_prop_mem_only "persist.sys.miui.sf_cores" "$CS_STOCK_ANIM_BIGCORES"
+      fi
       cs_set_prop_mem_only "persist.sys.multi_task.mask_blur_enable" "true"
       cs_set_prop_mem_only "persist.hyper.barfollow_anim" "true"
       if [ "${CS_HYPEROS_MAJOR:-0}" -ge 4 ]; then
@@ -384,14 +425,15 @@ cs_reassert_computility_props() {
           cs_set_prop_mem_only "persist.sys.device.freeform_hwui_shadow_supported" "true"
         fi
       fi
-      cs_log "Re-asserted balanced_pro computility & visual contract (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=3) via resetprop -n."
+      cs_log "Re-asserted balanced_pro computility & parallel animation contract (cpu=${_cs_rcpu}, gpu=${_cs_rgpu}, V2=3, sched_threads=${_cs_rst3}) via resetprop -n."
       ;;
     low)
       cs_set_prop_mem_only "persist.sys.deviceLevelList" "$(cs_resolve_never_downgrade_level_list 2 2)"
+      cs_set_prop_mem_only "persist.sys.miui_animator_sched.sched_threads" "$_cs_rst2"
       if [ "${CS_HYPEROS_MAJOR:-0}" -ge 3 ] && [ "${CS_STOCK_DEVICE_LEVEL:-0}" -lt 3 ]; then
         cs_set_prop_mem_only "persist.sys.feature.island.shader" "false"
       fi
-      cs_log "Re-asserted lite deviceLevelList & visual contract via resetprop -n."
+      cs_log "Re-asserted lite deviceLevelList & parallel animation contract (sched_threads=${_cs_rst2}) via resetprop -n."
       ;;
   esac
   return 0

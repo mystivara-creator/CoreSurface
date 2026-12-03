@@ -104,12 +104,16 @@ cs_write_config_key() {
   _cs_wv=$2
   _cs_tmp="$CS_CONFIG_FILE.tmp.$$"
   if [ -r "$CS_CONFIG_FILE" ]; then
-    awk -F '=' -v k="$_cs_wk" '$1 != k { print $0 }' "$CS_CONFIG_FILE" > "$_cs_tmp"
+    awk -F '=' -v k="$_cs_wk" '$1 != k { print $0 }' "$CS_CONFIG_FILE" > "$_cs_tmp" 2>/dev/null || : > "$_cs_tmp"
   else
     : > "$_cs_tmp"
   fi
-  printf '%s=%s\n' "$_cs_wk" "$_cs_wv" >> "$_cs_tmp"
-  mv -f "$_cs_tmp" "$CS_CONFIG_FILE"
+  if printf '%s=%s\n' "$_cs_wk" "$_cs_wv" >> "$_cs_tmp" 2>/dev/null && [ -s "$_cs_tmp" ]; then
+    mv -f "$_cs_tmp" "$CS_CONFIG_FILE"
+  else
+    rm -f "$_cs_tmp" 2>/dev/null || true
+    return 1
+  fi
 }
 
 cs_module_version() {
@@ -128,12 +132,16 @@ cs_module_version() {
 cs_clear_legacy_overrides() {
   [ -r "$CS_CONFIG_FILE" ] || return 0
   _cs_tmp="$CS_CONFIG_FILE.tmp.$$"
-  awk -F '=' '
+  if awk -F '=' '
     $1 != "FEAT_BLUR" && $1 != "FEAT_ANIMATIONS" && $1 != "FEAT_XML_PATCHER" &&
     $1 != "FEAT_RRO_OVERLAYS" && $1 != "FEAT_VIDEO_DEPTH" && $1 != "FEAT_MULTITASK" &&
     $1 != "FEAT_DISPLAY_HZ" { print $0 }
-  ' "$CS_CONFIG_FILE" > "$_cs_tmp"
-  mv -f "$_cs_tmp" "$CS_CONFIG_FILE"
+  ' "$CS_CONFIG_FILE" > "$_cs_tmp" 2>/dev/null; then
+    mv -f "$_cs_tmp" "$CS_CONFIG_FILE"
+  else
+    rm -f "$_cs_tmp" 2>/dev/null || true
+    return 1
+  fi
 }
 
 cs_sync_rro_for_next_boot() {
@@ -605,6 +613,14 @@ cs_cmd_import_config() {
             cs_write_config_key "$_ic_k" "$_ic_v"
             _ic_count=$((_ic_count + 1))
             ;;
+          lite)
+            cs_write_config_key "$_ic_k" "low"
+            _ic_count=$((_ic_count + 1))
+            ;;
+          max_flagship)
+            cs_write_config_key "$_ic_k" "flagship"
+            _ic_count=$((_ic_count + 1))
+            ;;
         esac
         ;;
       FEAT_AOD_UNLOCK|FEAT_FLAGSHIP_AUDIO|FEAT_FLAGSHIP_SUITE|FEAT_CAMERA_PRO|FEAT_LEICA_BRIDGE|FEAT_AD_GUARD|FEAT_HAPTIC_PRO|FEAT_CN_PUSH_FIX|FEAT_BLUR|FEAT_ANIMATIONS|FEAT_XML_PATCHER|FEAT_RRO_OVERLAYS|FEAT_VIDEO_DEPTH|FEAT_MULTITASK|FEAT_DISPLAY_HZ|FEAT_COLOR_EXPERT)
@@ -624,6 +640,10 @@ cs_cmd_import_config() {
   fi
 
   cs_sync_rro_for_next_boot || true
+  cs_camera_load_caps
+  cs_haptic_load_caps
+  cs_reassert_computility_props || true
+  cs_settings_sync_all || true
   cs_ad_hosts_apply || true
   cs_ad_guard_sync_pkgs 1 || true
   cs_cn_push_sync 1 || true

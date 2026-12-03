@@ -70,8 +70,12 @@ cs_state_set() {
   else
     : > "$_cs_tmp"
   fi
-  printf '%s=%s\n' "$_cs_sk" "$_cs_sv" >> "$_cs_tmp"
-  mv -f "$_cs_tmp" "$CS_STATE_FILE"
+  if printf '%s=%s\n' "$_cs_sk" "$_cs_sv" >> "$_cs_tmp" 2>/dev/null && [ -s "$_cs_tmp" ]; then
+    mv -f "$_cs_tmp" "$CS_STATE_FILE"
+  else
+    rm -f "$_cs_tmp" 2>/dev/null || true
+    return 1
+  fi
 }
 
 # Batch atomic state update: writes multiple KEY=VAL pairs in 1 awk + 1 mv pass.
@@ -88,10 +92,16 @@ cs_state_set_batch() {
   else
     : > "$_cs_btmp"
   fi
+  _cs_bw_ok=1
   for _cs_bkv in "$@"; do
-    printf '%s\n' "$_cs_bkv" >> "$_cs_btmp"
+    printf '%s\n' "$_cs_bkv" >> "$_cs_btmp" 2>/dev/null || _cs_bw_ok=0
   done
-  mv -f "$_cs_btmp" "$CS_STATE_FILE"
+  if [ "$_cs_bw_ok" -eq 1 ] && [ -s "$_cs_btmp" ]; then
+    mv -f "$_cs_btmp" "$CS_STATE_FILE"
+  else
+    rm -f "$_cs_btmp" 2>/dev/null || true
+    return 1
+  fi
 }
 
 cs_state_get() {

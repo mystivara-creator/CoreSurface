@@ -2343,10 +2343,54 @@ EOF
 cat > "$SB_BIN/content" <<EOF
 #!/bin/sh
 printf 'CONTENT:%s\n' "\$*" >> "$SB/content.log"
-if [ "\$1" = "query" ]; then
-  printf 'Row: 0 bgControl=miuiAuto\n'
-  exit 0
-fi
+PK_DB="$SB/pk_table.db"
+[ -f "\$PK_DB" ] || printf 'com.google.android.gms=miuiAuto\ncom.google.android.gsf=miuiAuto\ncom.android.vending=miuiAuto\n' > "\$PK_DB"
+op="\$1"
+shift
+where=""
+bind_bg=""
+bind_pkg=""
+while [ "\$#" -gt 0 ]; do
+  case "\$1" in
+    --where) where="\$2"; shift 2 ;;
+    --bind)
+      case "\$2" in
+        bgControl:s:*) bind_bg="\${2#bgControl:s:}" ;;
+        pkgName:s:*)   bind_pkg="\${2#pkgName:s:}" ;;
+      esac
+      shift 2
+      ;;
+    *) shift ;;
+  esac
+done
+pkg=\$(printf '%s' "\$where" | sed -n "s/.*pkgName='\([^']*\)'.*/\1/p")
+[ -z "\$pkg" ] && pkg="\$bind_pkg"
+case "\$op" in
+  query)
+    val=\$(awk -F '=' -v p="\$pkg" '\$1 == p { print \$2; exit }' "\$PK_DB")
+    if [ -n "\$val" ]; then
+      printf 'Row: 0 bgControl=%s\n' "\$val"
+    else
+      printf 'No result found.\n'
+    fi
+    exit 0
+    ;;
+  update|insert)
+    if [ -n "\$pkg" ] && [ -n "\$bind_bg" ]; then
+      awk -F '=' -v p="\$pkg" '\$1 != p { print \$0 }' "\$PK_DB" > "\$PK_DB.tmp"
+      printf '%s=%s\n' "\$pkg" "\$bind_bg" >> "\$PK_DB.tmp"
+      mv -f "\$PK_DB.tmp" "\$PK_DB"
+    fi
+    exit 0
+    ;;
+  delete)
+    if [ -n "\$pkg" ]; then
+      awk -F '=' -v p="\$pkg" '\$1 != p { print \$0 }' "\$PK_DB" > "\$PK_DB.tmp"
+      mv -f "\$PK_DB.tmp" "\$PK_DB"
+    fi
+    exit 0
+    ;;
+esac
 exit 0
 EOF
 cat > "$SB_BIN/dumpsys" <<EOF
@@ -2368,10 +2412,11 @@ exit 1
 EOF
 chmod +x "$SB_BIN/pidof" "$SB_BIN/pm" "$SB_BIN/content" "$SB_BIN/dumpsys"
 
-run_post_fs_data
-run_service
+CORESURFACE_PK_RETRY_DELAY=0 run_post_fs_data
+CORESURFACE_PK_RETRY_DELAY=0 run_service
 assert_file_contains "$SB/content.log" "CONTENT:update --uri content://com.miui.powerkeeper.configure/userTable --where pkgName='com.google.android.gms' AND userId=0 --bind bgControl:s:noRestrict" "CN Push Fix updates PowerKeeper userTable for com.google.android.gms as root"
 assert_file_contains "$SB/content.log" "CONTENT:update --uri content://com.miui.powerkeeper.configure/userTable --where pkgName='com.android.vending' AND userId=0 --bind bgControl:s:noRestrict" "CN Push Fix updates PowerKeeper userTable for com.android.vending (disables gms_wall)"
+assert_file_contains "$SB/pk_table.db" "com.google.android.gms=noRestrict" "PowerKeeper userTable read-back verifies com.google.android.gms=noRestrict"
 assert_file_contains "$SB_SETTINGS_DB" "system|MILLET_NO_RESTRICT_APP=com.whatsapp,com.google.android.gms,com.google.android.gsf,com.android.vending" "CN Push Fix preserves com.whatsapp and appends GMS/GSF/Vending to MILLET_NO_RESTRICT_APP"
 assert_file_contains "$SB/dumpsys.log" "DUMPSYS:greezer IM GMS disable" "CN Push Fix disables Greezer explicit GMS quick-freeze limiter"
 assert_file_contains "$SB/dumpsys.log" "DUMPSYS:deviceidle whitelist +com.google.android.gms" "CN Push Fix adds GMS to native Android DeviceIdle whitelist"
@@ -2379,7 +2424,7 @@ assert_file_not_contains "$SB/dumpsys.log" "deviceidle disable" "CN Push Fix NEV
 assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=verified_active" "Verifier marks CN Push Fix as verified_active on CN ROM"
 
 # 34b: Instant live toggle OFF rolls back ONLY CoreSurface-added entries while preserving com.whatsapp
-PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" CORESURFACE_PK_RETRY_DELAY=0 \
   sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_CN_PUSH_FIX 0 >/dev/null
 assert_file_contains "$SB/content.log" "CONTENT:update --uri content://com.miui.powerkeeper.configure/userTable --where pkgName='com.google.android.gms' AND userId=0 --bind bgControl:s:miuiAuto" "CN Push rollback restores PowerKeeper userTable bgControl=miuiAuto for GMS"
 assert_file_contains "$SB/content.log" "CONTENT:update --uri content://com.miui.powerkeeper.configure/userTable --where pkgName='com.android.vending' AND userId=0 --bind bgControl:s:miuiAuto" "CN Push rollback restores PowerKeeper userTable bgControl=miuiAuto for Play Store"
@@ -2442,6 +2487,143 @@ assert_file_contains "$REPO_ROOT/webroot/index.html" 'id="btn-import-config"' "W
 # shellcheck disable=SC2016
 assert_file_contains "$REPO_ROOT/scripts/package.sh" '"$STAGE_DIR/lib/cn_push_fix.sh"' "package.sh marks lib/cn_push_fix.sh executable"
 assert_file_contains "$REPO_ROOT/scripts/package.sh" '"lib/cn_push_fix.sh"' "package.sh verifies lib/cn_push_fix.sh inside release ZIP"
+
+# ---------------------------------------------------------------------------
+printf '=== Test 35: v1.6.2 Parallel Interruptible App Open/Close Engine & Android 17 Hardening ===\n'
+# 35a: Flagship tier unlocks full RT Parallel Animation Scheduler + hardware-safe dynamic sf_cores + v2 stock_caps migration
+setup_sandbox "t35a_parallel_anim"
+write_mock_getprop "OS4.0" "" "37" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.build.fingerprint=Xiaomi/kunzite/kunzite:17/XPQ/4.0.2.0:user/release-keys
+persist.sys.miui_animator_sched.bigcores=4-7
+EOF
+# Simulate stale v1 stock_caps.prop from v1.6.1 upgrade (lacking |v2 suffix & STOCK_ANIM_BIGCORES)
+printf 'SNAP_ID=Xiaomi/kunzite/kunzite:17/XPQ/4.0.2.0:user/release-keys|kunzite|OS4.0\nSTOCK_DEVICE_LEVEL=1\n' > "$SB_STATE/stock_caps.prop"
+printf 'CS_TIER_MODE=flagship\n' > "$SB_STATE/config.prop"
+run_post_fs_data
+assert_file_contains "$SB_STATE/stock_caps.prop" "|v2" "stock_caps.prop auto-migrates stale v1 snapshot to v2 schema on upgrade"
+assert_file_contains "$SB_STATE/stock_caps.prop" "STOCK_ANIM_BIGCORES=4-7" "stock_caps v2 caches device native bigcores (4-7)"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.transition_rt.enable=true" "Parallel Anim Engine enables RT Shell Transition priority"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.raise_anim_prio=true" "Parallel Anim Engine elevates animation thread priority"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.bindcore_anim_enable=true" "Parallel Anim Engine binds animation threads to perf cluster"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.enable_parallel_sweep=true" "Parallel Anim Engine enables interruptible parallel sweep"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.miui_animator_sched.sched_threads=3" "Flagship tier unlocks 3 parallel animator scheduler threads"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.miui.sf_cores=4-7" "Flagship tier mirrors verified device bigcores (4-7) to persist.sys.miui.sf_cores"
+
+# 35b: Zero hardcoded CPU cores & Never-Downgrade sched_threads=4
+setup_sandbox "t35b_no_hardcode_cores"
+write_mock_getprop "OS4.0" "" "37" "1" "generic_soc" "Redmi Note 15 Pro"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+persist.sys.miui_animator_sched.sched_threads=4
+EOF
+run_post_fs_data
+assert_file_contains "$SB_PROPS_DB" "persist.sys.miui_animator_sched.sched_threads=4" "Never-Downgrade preserves stock sched_threads=4"
+assert_file_not_contains "$SB_PROPS_LOG" "persist.sys.miui.sf_cores" "Zero hardcoded CPU cores: omits sf_cores when stock bigcores is absent"
+
+# 35c: Lite tier receives zero-GPU-cost interruptible parallel transition scheduling (sched_threads=2)
+setup_sandbox "t35c_lite_parallel"
+write_mock_getprop "OS4.0" "" "37" "1" "lite_dev" "Redmi 15"
+write_mock_meminfo 6291456
+printf 'CS_TIER_MODE=low\n' > "$SB_STATE/config.prop"
+run_post_fs_data
+assert_file_contains "$SB_PROPS_DB" "persist.sys.transition_rt.enable=true" "Lite tier gets zero-GPU-cost RT Shell Transition priority"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.enable_parallel_sweep=true" "Lite tier gets interruptible parallel sweep"
+assert_file_contains "$SB_PROPS_DB" "persist.sys.miui_animator_sched.sched_threads=2" "Lite tier unlocks dual-thread animator scheduling (sched_threads=2)"
+
+# 35d: Android 17 Binder-blocked pm path uses /data/system/packages.list + reversible AppOps allow/rollback
+setup_sandbox "t35d_a17_binder_cnp"
+write_mock_getprop "OS4.0" "" "37" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.miui.region=CN
+ro.build.version.incremental=4.0.2.0.XPQCNXM.D02
+EOF
+cat > "$SB/packages.list" <<'EOF'
+com.google.android.gms 10129 0 /data/user/0/com.google.android.gms default:targetSdkVersion=35 none 0 1
+com.google.android.gsf 10208 0 /data/user/0/com.google.android.gsf default:targetSdkVersion=35 none 0 1
+com.android.vending 10121 0 /data/user/0/com.android.vending default:targetSdkVersion=35 none 0 1
+EOF
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4437\n'
+EOF
+cat > "$SB_BIN/pm" <<'EOF'
+#!/bin/sh
+printf 'cmd: Failure calling service package: Failed transaction (2147483646)\n' >&2
+exit 1
+EOF
+cat > "$SB_BIN/cmd" <<EOF
+#!/bin/sh
+AO_DB="$SB/appops.db"
+[ -f "\$AO_DB" ] || printf 'RUN_IN_BACKGROUND=ignore\nRUN_ANY_IN_BACKGROUND=ignore\n' > "\$AO_DB"
+if [ "\$1" = "appops" ] && [ "\$2" = "get" ]; then
+  val=\$(awk -F '=' -v op="\$6" '\$1 == op { print \$2; exit }' "\$AO_DB")
+  printf '%s: %s\n' "\$6" "\${val:-default}"
+  exit 0
+fi
+if [ "\$1" = "appops" ] && [ "\$2" = "set" ]; then
+  awk -F '=' -v op="\$6" '\$1 != op { print \$0 }' "\$AO_DB" > "\$AO_DB.tmp"
+  printf '%s=%s\n' "\$6" "\$7" >> "\$AO_DB.tmp"
+  mv -f "\$AO_DB.tmp" "\$AO_DB"
+  exit 0
+fi
+exit 1
+EOF
+cat > "$SB_BIN/content" <<EOF
+#!/bin/sh
+PK_DB="$SB/pk_insert.db"
+[ -f "\$PK_DB" ] || : > "\$PK_DB"
+op="\$1"; shift
+where=""; bind_bg=""; bind_pkg=""
+while [ "\$#" -gt 0 ]; do
+  case "\$1" in
+    --where) where="\$2"; shift 2 ;;
+    --bind)
+      case "\$2" in
+        bgControl:s:*) bind_bg="\${2#bgControl:s:}" ;;
+        pkgName:s:*)   bind_pkg="\${2#pkgName:s:}" ;;
+      esac
+      shift 2
+      ;;
+    *) shift ;;
+  esac
+done
+pkg=\$(printf '%s' "\$where" | sed -n "s/.*pkgName='\([^']*\)'.*/\1/p")
+[ -z "\$pkg" ] && pkg="\$bind_pkg"
+case "\$op" in
+  query)
+    val=\$(awk -F '=' -v p="\$pkg" '\$1 == p { print \$2; exit }' "\$PK_DB")
+    [ -n "\$val" ] && printf 'Row: 0 bgControl=%s\n' "\$val" || printf 'No result found.\n'
+    ;;
+  insert)
+    printf '%s=%s\n' "\$pkg" "\$bind_bg" >> "\$PK_DB"
+    ;;
+  delete)
+    awk -F '=' -v p="\$pkg" '\$1 != p { print \$0 }' "\$PK_DB" > "\$PK_DB.tmp"
+    mv -f "\$PK_DB.tmp" "\$PK_DB"
+    ;;
+esac
+exit 0
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/pm" "$SB_BIN/cmd" "$SB_BIN/content"
+CORESURFACE_PACKAGES_LIST="$SB/packages.list" CORESURFACE_PK_RETRY_DELAY=0 run_post_fs_data
+CORESURFACE_PACKAGES_LIST="$SB/packages.list" CORESURFACE_PK_RETRY_DELAY=0 run_service
+assert_file_contains "$SB/pk_insert.db" "com.google.android.gms=noRestrict" "Android 17 Binder-free packages.list detects GMS and inserts PowerKeeper userTable row cleanly"
+assert_file_contains "$SB/appops.db" "RUN_ANY_IN_BACKGROUND=allow" "CN Push Fix sets GMS AppOps RUN_ANY_IN_BACKGROUND=allow"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=verified_active" "Android 17 CN Push Fix verifies active despite pm Failed transaction (2147483646)"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PACKAGES_LIST="$SB/packages.list" CORESURFACE_PK_RETRY_DELAY=0 \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_CN_PUSH_FIX 0 >/dev/null
+assert_file_contains "$SB/appops.db" "RUN_ANY_IN_BACKGROUND=ignore" "CN Push Fix rollback restores original GMS AppOps mode (ignore)"
+
+# 35e: import-config accepts legacy tier aliases (max_flagship -> flagship)
+printf 'CS_TIER_MODE=max_flagship\n' > "$SB/legacy_bak.prop"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PACKAGES_LIST="$SB/packages.list" CORESURFACE_PK_RETRY_DELAY=0 \
+  sh "$SB_MOD/lib/webui_ctl.sh" import-config "$SB/legacy_bak.prop" >/dev/null
+assert_file_contains "$SB_STATE/config.prop" "CS_TIER_MODE=flagship" "import-config normalizes legacy tier alias max_flagship -> flagship"
 
 # ---------------------------------------------------------------------------
 printf '\nResults: %s passed, %s failed\n' "$PASS_COUNT" "$FAIL_COUNT"

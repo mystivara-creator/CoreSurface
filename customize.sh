@@ -27,12 +27,16 @@ _cs_cfg_write_key() {
   _cs_cw_val=$3
   _cs_cw_tmp="${_cs_cw_file}.tmp.$$"
   if [ -r "$_cs_cw_file" ]; then
-    awk -F '=' -v k="$_cs_cw_key" '$1 != k { print $0 }' "$_cs_cw_file" > "$_cs_cw_tmp"
+    awk -F '=' -v k="$_cs_cw_key" '$1 != k { print $0 }' "$_cs_cw_file" > "$_cs_cw_tmp" 2>/dev/null || : > "$_cs_cw_tmp"
   else
     : > "$_cs_cw_tmp"
   fi
-  printf '%s=%s\n' "$_cs_cw_key" "$_cs_cw_val" >> "$_cs_cw_tmp"
-  mv -f "$_cs_cw_tmp" "$_cs_cw_file"
+  if printf '%s=%s\n' "$_cs_cw_key" "$_cs_cw_val" >> "$_cs_cw_tmp" 2>/dev/null && [ -s "$_cs_cw_tmp" ]; then
+    mv -f "$_cs_cw_tmp" "$_cs_cw_file"
+  else
+    rm -f "$_cs_cw_tmp" 2>/dev/null || true
+    return 1
+  fi
 }
 
 # Probe timeout syntax once (Toybox/GNU uses `timeout <sec>`, older BusyBox uses `timeout -t <sec>`)
@@ -185,7 +189,7 @@ if [ -r "$_cs_modpath/module.prop" ]; then
     fi
   done < "$_cs_modpath/module.prop"
 fi
-_cs_mod_ver=${_cs_mod_ver:-v1.6.1}
+_cs_mod_ver=${_cs_mod_ver:-v1.6.2}
 
 _cs_ui_print "- Installing CoreSurface ${_cs_mod_ver} (100% Standalone Flagship Experience)"
 
@@ -196,7 +200,7 @@ if [ ! -f "$_cs_state_dir/config.prop" ] && [ -r "$_cs_modpath/defaults/config.p
   chmod 0644 "$_cs_state_dir/config.prop" 2>/dev/null || true
   _cs_ui_print "- Installed default configuration to ${_cs_state_dir}/config.prop"
 else
-  # Ensure newly added keys exist when upgrading an older config.prop
+  # Ensure newly added keys exist when upgrading an older config.prop (safe against missing trailing newline)
   if [ -r "$_cs_modpath/defaults/config.prop" ]; then
     while IFS='=' read -r _cs_dk _cs_dv || [ -n "$_cs_dk" ]; do
       _cs_dk=$(printf '%s' "$_cs_dk" | tr -d '\r')
@@ -205,7 +209,7 @@ else
         ''|'#'*) continue ;;
         CS_*|FEAT_*)
           if ! grep -q "^${_cs_dk}=" "$_cs_state_dir/config.prop" 2>/dev/null; then
-            printf '%s=%s\n' "$_cs_dk" "$_cs_dv" >> "$_cs_state_dir/config.prop"
+            _cs_cfg_write_key "$_cs_state_dir/config.prop" "$_cs_dk" "$_cs_dv"
           fi
           ;;
       esac

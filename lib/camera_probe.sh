@@ -62,10 +62,15 @@ _cs_cam_dumpsys() {
     _cs_cam_timeout_run 6 runcon u:r:shell:s0 "$_cs_cd_bb" setuidgid 2000 dumpsys "$@" </dev/null > "$_cs_cd_tmp" 2>&1 || true
   fi
   if ! _cs_cam_dumpsys_ok "$_cs_cd_tmp" && command -v su >/dev/null 2>&1; then
-    _cs_cam_timeout_run 6 su 2000 -c "dumpsys $*" </dev/null > "$_cs_cd_tmp" 2>&1 || true
-  fi
-  if ! _cs_cam_dumpsys_ok "$_cs_cd_tmp" && command -v su >/dev/null 2>&1; then
-    _cs_cam_timeout_run 6 su --context u:r:shell:s0 2000 -c "dumpsys $*" </dev/null > "$_cs_cd_tmp" 2>&1 || true
+    _cs_cd_qcmd="dumpsys"
+    for _cs_cd_a in "$@"; do
+      _cs_cd_qa=$(printf '%s' "$_cs_cd_a" | sed "s/'/'\\\\''/g")
+      _cs_cd_qcmd="${_cs_cd_qcmd} '${_cs_cd_qa}'"
+    done
+    _cs_cam_timeout_run 6 su 2000 -c "$_cs_cd_qcmd" </dev/null > "$_cs_cd_tmp" 2>&1 || true
+    if ! _cs_cam_dumpsys_ok "$_cs_cd_tmp"; then
+      _cs_cam_timeout_run 6 su --context u:r:shell:s0 2000 -c "$_cs_cd_qcmd" </dev/null > "$_cs_cd_tmp" 2>&1 || true
+    fi
   fi
   if ! _cs_cam_dumpsys_ok "$_cs_cd_tmp" && [ -n "$_cs_cd_bb" ]; then
     _cs_cam_timeout_run 6 "$_cs_cd_bb" setuidgid 2000 dumpsys "$@" </dev/null > "$_cs_cd_tmp" 2>&1 || true

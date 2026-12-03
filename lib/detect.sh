@@ -79,18 +79,22 @@ cs_probe_stock_capabilities() {
   CS_STOCK_ADV_VISUAL_RELEASE="0"
   CS_STOCK_HYPER_TRANS_V="0"
   CS_STOCK_COMP_V2_VER="0"
+  CS_STOCK_SCHED_THREADS="0"
+  CS_STOCK_ANIM_BIGCORES=""
+  CS_STOCK_SF_CORES=""
   export CS_STOCK_DEVICE_LEVEL CS_STOCK_HAS_BLUR CS_STOCK_HAS_EXPERT_COLOR \
     CS_STOCK_BLURS_EXPENSIVE CS_STOCK_LOW_RAM CS_STOCK_DEVICE_LEVEL_LIST \
     CS_STOCK_CPU_LEVEL CS_STOCK_GPU_LEVEL CS_STOCK_ADV_VISUAL_RELEASE \
-    CS_STOCK_HYPER_TRANS_V CS_STOCK_COMP_V2_VER
+    CS_STOCK_HYPER_TRANS_V CS_STOCK_COMP_V2_VER \
+    CS_STOCK_SCHED_THREADS CS_STOCK_ANIM_BIGCORES CS_STOCK_SF_CORES
 
   _cs_sdir=${CS_STATE_DIR:-${CORESURFACE_STATE_DIR:-/data/adb/coresurface}}
   _cs_snap_file="${_cs_sdir}/stock_caps.prop"
   _cs_fp=$(cs_getprop "ro.build.fingerprint")
   _cs_dev=$(cs_getprop "ro.product.device")
-  _cs_snap_id="${_cs_fp}|${_cs_dev}|${CS_ROM_VERSION:-}"
+  _cs_snap_id="${_cs_fp}|${_cs_dev}|${CS_ROM_VERSION:-}|v2"
 
-  # Reuse immutable stock snapshot if it matches current ROM fingerprint/device/version
+  # Reuse immutable stock snapshot if it matches current ROM fingerprint/device/version/schema
   if [ "${CS_FORCE_FRESH_STOCK_PROBE:-0}" != "1" ] && [ -r "$_cs_snap_file" ]; then
     _cs_saved_id=$(awk -F '=' '$1 == "SNAP_ID" { sub(/^[^=]*=/, ""); print; exit }' "$_cs_snap_file" 2>/dev/null | tr -d '\r')
     if [ "$_cs_saved_id" = "$_cs_snap_id" ]; then
@@ -109,6 +113,9 @@ cs_probe_stock_capabilities() {
           STOCK_ADV_VISUAL_RELEASE) cs_is_uint "$_cs_sv" && CS_STOCK_ADV_VISUAL_RELEASE="$_cs_sv" ;;
           STOCK_HYPER_TRANS_V) cs_is_uint "$_cs_sv" && CS_STOCK_HYPER_TRANS_V="$_cs_sv" ;;
           STOCK_COMP_V2_VER) cs_is_uint "$_cs_sv" && CS_STOCK_COMP_V2_VER="$_cs_sv" ;;
+          STOCK_SCHED_THREADS) cs_is_uint "$_cs_sv" && CS_STOCK_SCHED_THREADS="$_cs_sv" ;;
+          STOCK_ANIM_BIGCORES) CS_STOCK_ANIM_BIGCORES="$_cs_sv" ;;
+          STOCK_SF_CORES) CS_STOCK_SF_CORES="$_cs_sv" ;;
         esac
       done < "$_cs_snap_file"
       return 0
@@ -139,6 +146,12 @@ cs_probe_stock_capabilities() {
   if cs_is_uint "$_cs_scv2"; then
     CS_STOCK_COMP_V2_VER="$_cs_scv2"
   fi
+  _cs_sst=$(cs_getprop "persist.sys.miui_animator_sched.sched_threads")
+  if cs_is_uint "$_cs_sst"; then
+    CS_STOCK_SCHED_THREADS="$_cs_sst"
+  fi
+  CS_STOCK_ANIM_BIGCORES=$(cs_getprop "persist.sys.miui_animator_sched.bigcores")
+  CS_STOCK_SF_CORES=$(cs_getprop "persist.sys.miui.sf_cores")
   if [ "$(cs_getprop "ro.sf.blurs_are_expensive")" = "1" ]; then
     CS_STOCK_BLURS_EXPENSIVE="1"
   fi
@@ -192,6 +205,9 @@ cs_probe_stock_capabilities() {
       printf 'STOCK_ADV_VISUAL_RELEASE=%s\n' "$CS_STOCK_ADV_VISUAL_RELEASE"
       printf 'STOCK_HYPER_TRANS_V=%s\n' "$CS_STOCK_HYPER_TRANS_V"
       printf 'STOCK_COMP_V2_VER=%s\n' "$CS_STOCK_COMP_V2_VER"
+      printf 'STOCK_SCHED_THREADS=%s\n' "$CS_STOCK_SCHED_THREADS"
+      printf 'STOCK_ANIM_BIGCORES=%s\n' "$CS_STOCK_ANIM_BIGCORES"
+      printf 'STOCK_SF_CORES=%s\n' "$CS_STOCK_SF_CORES"
     } > "$_cs_snap_tmp" 2>/dev/null; then
       mv -f "$_cs_snap_tmp" "$_cs_snap_file" 2>/dev/null || rm -f "$_cs_snap_tmp" 2>/dev/null || true
     else
