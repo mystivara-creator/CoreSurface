@@ -7,6 +7,7 @@ set -eu
 REPO_ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 TMP_BASE=$(mktemp -d)
 trap 'rm -rf "$TMP_BASE"' EXIT INT TERM
+export CORESURFACE_CN_PUSH_GUARD_ENABLE=0
 
 PASS_COUNT=0
 FAIL_COUNT=0
@@ -750,7 +751,7 @@ assert_file_contains "$SB_SETTINGS_DB" "global|disable_window_blurs=0" "hot-sync
 _diag=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" diag-report)
 printf '%s\n' "$_diag" > "$SB/diag.txt"
-assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.6.2 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.6.2 header"
+assert_file_contains "$SB/diag.txt" "=== CoreSurface v1.6.3 Standalone Diagnostic Report ===" "diag-report outputs structured Standalone v1.6.3 header"
 assert_file_contains "$SB/diag.txt" "Custom Color Expert:" "diag-report includes Custom Color Expert status"
 assert_file_contains "$SB/diag.txt" "AOD Unlock:" "diag-report includes AOD Unlock status"
 
@@ -1047,8 +1048,8 @@ run_service
 _act_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
   CORESURFACE_MEMINFO="$SB_MEMINFO" sh "$SB_MOD/action.sh")
 printf '%s\n' "$_act_out" > "$SB/action.out"
-assert_file_contains "$SB/action.out" "CoreSurface v1.6.2 - Live Sync & Diagnostics" "action.sh prints live sync banner"
-assert_file_contains "$SB/action.out" "=== CoreSurface v1.6.2 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
+assert_file_contains "$SB/action.out" "CoreSurface v1.6.3 - Live Sync & Diagnostics" "action.sh prints live sync banner"
+assert_file_contains "$SB/action.out" "=== CoreSurface v1.6.3 Standalone Diagnostic Report ===" "action.sh runs standalone diagnostic report cleanly"
 
 # Test uninstall.sh cleanly removes state directory
 PATH="$SB_BIN:$PATH" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_STATE_DIR="$SB_STATE" \
@@ -1310,16 +1311,16 @@ assert_file_contains "$SB_PROPS_LOG" "ro.launcher.blur.appLaunch=1" "Native flag
 assert_file_contains "$SB_PROPS_LOG" "persist.sys.multi_task.mask_blur_enable=true" "Native flagship GPU retains Recents mask blur"
 
 # ---------------------------------------------------------------------------
-printf '=== Test 23: v1.6.2 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
+printf '=== Test 23: v1.6.3 Release Metadata, English UI Localization, Zero Scale Hacks & Binder Circuit-Breaker ===\n'
 setup_sandbox "t23_v140_english_and_binder_cb"
 write_mock_getprop "OS3.0" "" "36" "1" "kunzite" "Redmi Note 15 5G"
 write_mock_meminfo "7500000"
 write_sample_xml "$SB_XML_DIR1/kunzite.xml"
 
-assert_file_contains "$REPO_ROOT/module.prop" "version=v1.6.2" "module.prop is at v1.6.2"
-assert_file_contains "$REPO_ROOT/module.prop" "versionCode=162" "module.prop is at versionCode=162"
+assert_file_contains "$REPO_ROOT/module.prop" "version=v1.6.3" "module.prop is at v1.6.3"
+assert_file_contains "$REPO_ROOT/module.prop" "versionCode=163" "module.prop is at versionCode=163"
 assert_file_contains "$REPO_ROOT/webroot/index.html" '<html lang="en">' "WebUI declares English locale (lang=en)"
-assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.6.2' "WebUI displays v1.6.2 badge"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'v1.6.3' "WebUI displays v1.6.3 badge"
 assert_file_contains "$REPO_ROOT/customize.sh" 'SELECT CORESURFACE TIER MODE' "Volume-key installer prompts are in English"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'window_animation_scale' "CoreSurface never touches Developer Options window_animation_scale"
 assert_file_not_contains "$REPO_ROOT/lib/settings_tx.sh" 'transition_animation_scale' "CoreSurface never touches Developer Options transition_animation_scale"
@@ -1497,7 +1498,7 @@ _t26_diag_out="$SB/exports/coresurface-diag.txt"
 _t26_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
   sh "$SB_MOD/lib/webui_ctl.sh" export-diag "$_t26_diag_out")
 assert_eq "$_t26_out" "Diagnostic exported to $_t26_diag_out" "webui_ctl export-diag reports exported file path"
-assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.6.2 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.6.2 report header"
+assert_file_contains "$_t26_diag_out" "=== CoreSurface v1.6.3 Standalone Diagnostic Report ===" "Exported diagnostic file contains v1.6.3 report header"
 assert_file_contains "$_t26_diag_out" "Camera Engine:" "Exported diagnostic file includes Camera Engine telemetry"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Camera Pro Engine" "WebUI displays Camera Pro Engine toggle card"
 assert_file_contains "$REPO_ROOT/webroot/index.html" "Leica Camera Bridge" "WebUI displays Leica Camera Bridge card"
@@ -2624,6 +2625,469 @@ PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_
   CORESURFACE_PACKAGES_LIST="$SB/packages.list" CORESURFACE_PK_RETRY_DELAY=0 \
   sh "$SB_MOD/lib/webui_ctl.sh" import-config "$SB/legacy_bak.prop" >/dev/null
 assert_file_contains "$SB_STATE/config.prop" "CS_TIER_MODE=flagship" "import-config normalizes legacy tier alias max_flagship -> flagship"
+
+# ---------------------------------------------------------------------------
+printf '=== Test 36: v1.6.3 CN Push Anti-Gimmick Audit, WRITE_SETTINGS, HyperOS 4 NightDoze, Downstream Aurogon/10008 & Drift Guard ===\n'
+# 36a: Anti-gimmick: DeviceIdle already containing GMS while PK/MILLET/NightDoze all fail MUST report failed / ignored_by_rom
+setup_sandbox "t36a_cnp_antigimmick"
+write_mock_getprop "OS4.0" "" "37" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.miui.region=CN
+ro.build.version.incremental=4.0.2.0.XPQCNXM
+EOF
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4437\n'
+EOF
+cat > "$SB_BIN/pm" <<'EOF'
+#!/bin/sh
+if [ "$1" = "path" ] && [ "$2" = "com.google.android.gms" ]; then
+  printf 'package:/product/priv-app/GmsCore/GmsCore.apk\n'
+  exit 0
+fi
+exit 1
+EOF
+cat > "$SB_BIN/content" <<'EOF'
+#!/bin/sh
+printf 'Could not find provider: com.miui.powerkeeper.configure\n' >&2
+exit 1
+EOF
+cat > "$SB_BIN/settings" <<'EOF'
+#!/bin/sh
+printf 'cmd: Failure calling service settings: Failed transaction (2147483646)\n' >&2
+exit 1
+EOF
+cat > "$SB_BIN/dumpsys" <<'EOF'
+#!/bin/sh
+if [ "$1" = "deviceidle" ] && [ "$2" = "whitelist" ]; then
+  if [ -n "${3:-}" ]; then
+    printf 'Added: %s\n' "$3"
+  else
+    printf 'system,com.google.android.gms,10129\n'
+  fi
+  exit 0
+fi
+printf "Can't find service: %s\n" "${1:-unknown}" >&2
+exit 1
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/pm" "$SB_BIN/content" "$SB_BIN/settings" "$SB_BIN/dumpsys"
+CORESURFACE_PK_RETRY_DELAY=0 run_post_fs_data
+CORESURFACE_PK_RETRY_DELAY=0 run_service
+assert_file_contains "$SB_STATE/state.prop" "CN_PUSH_STATUS=failed" "Anti-gimmick: DeviceIdle-only marks CN_PUSH_STATUS=failed when real gates fail"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=ignored_by_rom" "Anti-gimmick: Verifier reports ignored_by_rom instead of false-positive active"
+assert_file_not_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=verified_active" "Anti-gimmick: never claims verified_active when MILLET/PK/NightDoze all failed"
+
+# 36b: Android 16/17 WRITE_SETTINGS auto-grant + restoration + transient get failure protection
+setup_sandbox "t36b_write_settings_guard"
+write_mock_getprop "OS4.0" "" "37" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.miui.region=CN
+ro.build.version.incremental=4.0.4.0.XPQCNXM
+EOF
+printf 'system|MILLET_NO_RESTRICT_APP=com.whatsapp\n' > "$SB_SETTINGS_DB"
+printf 'com.android.shell|WRITE_SETTINGS=ignore\n' > "$SB/appops.db"
+: > "$SB/appops.log"
+: > "$SB/fail_get_mode"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4437\n'
+EOF
+cat > "$SB_BIN/pm" <<'EOF'
+#!/bin/sh
+if [ "$1" = "path" ] && [ "$2" = "com.google.android.gms" ]; then
+  printf 'package:/product/priv-app/GmsCore/GmsCore.apk\n'
+  exit 0
+fi
+exit 1
+EOF
+cat > "$SB_BIN/content" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
+cat > "$SB_BIN/busybox" <<'EOF'
+#!/bin/sh
+if [ "$1" = "setuidgid" ]; then
+  shift 2
+  exec "$@"
+fi
+exit 1
+EOF
+cat > "$SB_BIN/runcon" <<'EOF'
+#!/bin/sh
+if [ "$1" = "u:r:shell:s0" ]; then
+  shift
+  CS_MOCK_RUNCON=1 exec "$@"
+fi
+exit 1
+EOF
+cat > "$SB_BIN/cmd" <<EOF
+#!/bin/sh
+AO_DB="$SB/appops.db"
+if [ "\$1" = "appops" ] && [ "\$2" = "get" ]; then
+  val=\$(awk -F '=' -v k="\${5}|\${6}" '\$1 == k { print \$2; exit }' "\$AO_DB")
+  printf 'Uid mode: %s: %s\n' "\$6" "\${val:-default}"
+  exit 0
+fi
+if [ "\$1" = "appops" ] && [ "\$2" = "set" ]; then
+  printf 'SET:%s:%s:%s\n' "\$5" "\$6" "\$7" >> "$SB/appops.log"
+  awk -F '=' -v k="\${5}|\${6}" '\$1 != k { print \$0 }' "\$AO_DB" > "\$AO_DB.tmp"
+  printf '%s=%s\n' "\${5}|\${6}" "\$7" >> "\$AO_DB.tmp"
+  mv -f "\$AO_DB.tmp" "\$AO_DB"
+  exit 0
+fi
+exit 1
+EOF
+cat > "$SB_BIN/settings" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$SB_SETTINGS_LOG"
+if [ "\${1:-}" = "--user" ]; then
+  shift 2
+fi
+cmd=\${1:-}; ns=\${2:-}; key=\${3:-}; val=\${4:-}
+id="\${ns}|\${key}"
+case "\$cmd" in
+  get)
+    if grep -q 'always' "$SB/fail_get_mode" 2>/dev/null; then
+      printf 'cmd: Failure calling service settings: Failed transaction (2147483646)\n' >&2
+      exit 1
+    fi
+    out=\$(awk -F '=' -v id="\$id" '\$1 == id { sub(/^[^=]*=/, ""); print; exit }' "$SB_SETTINGS_DB" 2>/dev/null || true)
+    [ -z "\$out" ] && printf 'null\n' || printf '%s\n' "\$out"
+    ;;
+  put)
+    if [ "\${CS_MOCK_RUNCON:-0}" != "1" ]; then
+      printf 'cmd: Failure calling service settings: Failed transaction (2147483646)\n' >&2
+      exit 1
+    fi
+    if [ "\$ns" = "system" ]; then
+      ws=\$(awk -F '=' '\$1 == "com.android.shell|WRITE_SETTINGS" { print \$2; exit }' "$SB/appops.db")
+      if [ "\$ws" != "allow" ]; then
+        printf 'java.lang.SecurityException: com.android.shell was not granted this permission: android.permission.WRITE_SETTINGS.\n' >&2
+        exit 1
+      fi
+    fi
+    tmp="$SB_SETTINGS_DB.tmp.\$\$"
+    awk -F '=' -v id="\$id" '\$1 != id { print \$0 }' "$SB_SETTINGS_DB" > "\$tmp" 2>/dev/null || : > "\$tmp"
+    printf '%s=%s\n' "\$id" "\$val" >> "\$tmp"
+    mv -f "\$tmp" "$SB_SETTINGS_DB"
+    ;;
+  *) exit 1 ;;
+esac
+exit 0
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/pm" "$SB_BIN/content" "$SB_BIN/busybox" "$SB_BIN/runcon" "$SB_BIN/cmd" "$SB_BIN/settings"
+CORESURFACE_PK_RETRY_DELAY=0 run_post_fs_data
+CORESURFACE_PK_RETRY_DELAY=0 run_service
+assert_file_contains "$SB/appops.log" "SET:com.android.shell:WRITE_SETTINGS:allow" "Android 16/17 WRITE_SETTINGS auto-grants temporarily to com.android.shell"
+assert_file_contains "$SB/appops.log" "SET:com.android.shell:WRITE_SETTINGS:ignore" "Android 16/17 WRITE_SETTINGS restores original com.android.shell mode (ignore)"
+assert_file_contains "$SB/appops.db" "com.android.shell|WRITE_SETTINGS=ignore" "Final WRITE_SETTINGS mode for com.android.shell remains ignore"
+assert_file_contains "$SB_SETTINGS_DB" "system|MILLET_NO_RESTRICT_APP=com.whatsapp,com.google.android.gms" "MILLET_NO_RESTRICT_APP written after WRITE_SETTINGS auto-grant preserving com.whatsapp"
+assert_file_contains "$SB_SETTINGS_DB" "system|com.miui.game.allowlist=com.google.android.gms" "HyperOS 4 NightDoze com.miui.game.allowlist written after WRITE_SETTINGS auto-grant"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_MILLET=1" "Live verifier confirms MILLET=1"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_GAME_ALLOW=1" "Live verifier confirms NightDoze com.miui.game.allowlist=1"
+
+# Simulate failed settings get -> must NEVER wipe existing user apps in MILLET_NO_RESTRICT_APP
+printf 'system|MILLET_NO_RESTRICT_APP=com.whatsapp,com.signal\n' > "$SB_SETTINGS_DB"
+printf 'always\n' > "$SB/fail_get_mode"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" CORESURFACE_PK_RETRY_DELAY=0 \
+  sh "$SB_MOD/lib/webui_ctl.sh" cn-push-repair >/dev/null
+assert_file_contains "$SB_SETTINGS_DB" "system|MILLET_NO_RESTRICT_APP=com.whatsapp,com.signal" "Failed settings get never wipes existing user apps in MILLET_NO_RESTRICT_APP"
+
+# 36c: Full upstream + downstream stack (CN build w/ region=ID, NightDoze, Aurogon, Autostart 10008, ordered Thaw->Reconnect, clean rollback)
+setup_sandbox "t36c_full_stack"
+write_mock_getprop "OS4.0" "" "37" "1" "kunzite" "Redmi Note 15 5G"
+write_mock_meminfo 8388608
+cat >> "$SB_PROPS_DB" <<'EOF'
+ro.miui.region=ID
+ro.miui.build.region=cn
+ro.build.version.incremental=4.0.4.0.XPQCNXM
+EOF
+cat > "$SB_SETTINGS_DB" <<'EOF'
+system|MILLET_NO_RESTRICT_APP=com.whatsapp
+system|com.miui.game.allowlist=com.miHoYo.Yuanshen
+global|aurogon_enable=vendor_rule:true#foo/bar
+EOF
+cat > "$SB/appops.db" <<'EOF'
+com.google.android.gms|RUN_IN_BACKGROUND=ignore
+com.google.android.gms|RUN_ANY_IN_BACKGROUND=ignore
+com.google.android.gms|WAKE_LOCK=ignore
+com.whatsapp|10008=ignore
+org.telegram.messenger|10008=default
+com.google.android.gm|10008=ignore
+com.miui.securitycenter|10008=ignore
+EOF
+cat > "$SB/proc_net_tcp" <<'EOF'
+  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 0100A8C0:9C41 8EFA1012:146C 01 00000000:00000000 00:00000000 00000000 10129 0 12345 1 00000000 20 4 1 10 -1
+EOF
+cat > "$SB/proc_net_route" <<'EOF'
+Iface	Destination	Gateway 	Flags	RefCnt	Use	Metric	Mask		MTU	Window	IRTT
+wlan0	00000000	0100A8C0	0003	0	0	0	00000000	0	0	0
+EOF
+: > "$SB/events.log"
+cat > "$SB_BIN/pidof" <<'EOF'
+#!/bin/sh
+printf '4437\n'
+EOF
+cat > "$SB_BIN/pm" <<'EOF'
+#!/bin/sh
+if [ "$1" = "path" ]; then
+  case "$2" in
+    com.google.android.gms|com.google.android.gsf|com.android.vending)
+      printf 'package:/product/priv-app/%s/base.apk\n' "$2"
+      exit 0
+      ;;
+  esac
+  exit 1
+fi
+if [ "$1" = "list" ] && [ "$2" = "packages" ] && [ "$3" = "-3" ]; then
+  printf 'package:com.whatsapp\npackage:org.telegram.messenger\npackage:com.google.android.gm\n'
+  exit 0
+fi
+exit 1
+EOF
+cat > "$SB_BIN/content" <<EOF
+#!/bin/sh
+PK_DB="$SB/pk_table.db"
+[ -f "\$PK_DB" ] || printf 'com.google.android.gms=miuiAuto\ncom.google.android.gsf=miuiAuto\ncom.android.vending=miuiAuto\n' > "\$PK_DB"
+op="\$1"; shift
+uri=""; where=""; bind_bg=""; bind_pkg=""
+while [ "\$#" -gt 0 ]; do
+  case "\$1" in
+    --uri) uri="\$2"; shift 2 ;;
+    --where) where="\$2"; shift 2 ;;
+    --bind)
+      case "\$2" in
+        bgControl:s:*) bind_bg="\${2#bgControl:s:}" ;;
+        pkgName:s:*)   bind_pkg="\${2#pkgName:s:}" ;;
+      esac
+      shift 2
+      ;;
+    *) shift ;;
+  esac
+done
+if [ "\$uri" = "content://com.google.android.gms.chimera" ]; then
+  printf 'EVENT:CHIMERA_THAW\n' >> "$SB/events.log"
+  printf 'No result found.\n'
+  exit 0
+fi
+pkg=\$(printf '%s' "\$where" | sed -n "s/.*pkgName='\([^']*\)'.*/\1/p")
+[ -z "\$pkg" ] && pkg="\$bind_pkg"
+case "\$op" in
+  query)
+    val=\$(awk -F '=' -v p="\$pkg" '\$1 == p { print \$2; exit }' "\$PK_DB")
+    [ -n "\$val" ] && printf 'Row: 0 bgControl=%s\n' "\$val" || printf 'No result found.\n'
+    ;;
+  update|insert)
+    awk -F '=' -v p="\$pkg" '\$1 != p { print \$0 }' "\$PK_DB" > "\$PK_DB.tmp"
+    printf '%s=%s\n' "\$pkg" "\$bind_bg" >> "\$PK_DB.tmp"
+    mv -f "\$PK_DB.tmp" "\$PK_DB"
+    ;;
+esac
+exit 0
+EOF
+cat > "$SB_BIN/cmd" <<EOF
+#!/bin/sh
+AO_DB="$SB/appops.db"
+if [ "\$1" = "package" ] && [ "\$2" = "query-receivers" ]; then
+  cat <<'QEOF'
+priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true
+com.whatsapp/.FcmReceiver
+com.google.android.gm/com.google.firebase.iid.FirebaseInstanceIdReceiver
+org.telegram.messenger/.GcmBroadcastReceiver
+com.miui.securitycenter/.KeepAliveReceiver
+QEOF
+  exit 0
+fi
+if [ "\$1" = "appops" ] && [ "\$2" = "get" ]; then
+  val=\$(awk -F '=' -v k="\${5}|\${6}" '\$1 == k { print \$2; exit }' "\$AO_DB")
+  if [ "\${val:-default}" = "default" ]; then
+    printf 'No operations.\n'
+  else
+    printf 'Uid mode: %s: %s\n' "\$6" "\$val"
+  fi
+  exit 0
+fi
+if [ "\$1" = "appops" ] && [ "\$2" = "set" ]; then
+  awk -F '=' -v k="\${5}|\${6}" '\$1 != k { print \$0 }' "\$AO_DB" > "\$AO_DB.tmp"
+  printf '%s=%s\n' "\${5}|\${6}" "\$7" >> "\$AO_DB.tmp"
+  mv -f "\$AO_DB.tmp" "\$AO_DB"
+  exit 0
+fi
+exit 1
+EOF
+cat > "$SB_BIN/dumpsys" <<EOF
+#!/bin/sh
+printf 'DUMPSYS:%s\n' "\$*" >> "$SB/dumpsys.log"
+G_STATE="$SB/greezer_limit.state"
+[ -f "\$G_STATE" ] || printf 'true\n' > "\$G_STATE"
+if [ "\$1" = "greezer" ]; then
+  if [ "\${2:-}" = "IM" ] && [ "\${3:-}" = "GMS" ] && [ "\${4:-}" = "disable" ]; then
+    printf 'false\n' > "\$G_STATE"
+    printf 'OK\n'
+    exit 0
+  fi
+  if [ "\${2:-}" = "IM" ] && [ "\${3:-}" = "GMS" ] && [ "\${4:-}" = "enable" ]; then
+    printf 'true\n' > "\$G_STATE"
+    printf 'OK\n'
+    exit 0
+  fi
+  if [ "\${2:-}" = "LM" ] && [ "\${3:-}" = "add" ]; then
+    printf 'OK\n'
+    exit 0
+  fi
+  if [ -z "\${2:-}" ]; then
+    glim=\$(cat "\$G_STATE")
+    printf 'IM mGmsLimitEnabled : %s\n' "\$glim"
+    printf 'pkg: com.google.android.gms uid: 10129 frozenTime: 0 count: 0\n'
+    exit 0
+  fi
+fi
+if [ "\$1" = "deviceidle" ] && [ "\$2" = "whitelist" ]; then
+  [ -n "\${3:-}" ] && printf 'OK\n' || printf 'system,com.example.other,10001\n'
+  exit 0
+fi
+exit 1
+EOF
+cat > "$SB_BIN/am" <<EOF
+#!/bin/sh
+printf 'AM:%s\n' "\$*" >> "$SB/events.log"
+exit 0
+EOF
+chmod +x "$SB_BIN/pidof" "$SB_BIN/pm" "$SB_BIN/content" "$SB_BIN/cmd" "$SB_BIN/dumpsys" "$SB_BIN/am"
+
+CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" run_post_fs_data
+CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" run_service
+
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=verified_active" "CN build detected even when user set ro.miui.region=ID"
+assert_file_contains "$SB_SETTINGS_DB" "system|com.miui.game.allowlist=com.miHoYo.Yuanshen_com.google.android.gms" "HyperOS 4 NightDoze com.miui.game.allowlist preserves existing app and appends GMS"
+assert_file_contains "$SB/dumpsys.log" "DUMPSYS:greezer LM add com.google.android.gms" "CN Push Fix registers GMS in Greezer runtime allowlist via LM add"
+assert_file_contains "$SB_SETTINGS_DB" "global|aurogon_enable=vendor_rule:true#foo/bar;broadcastctrl:true#org.mystivara.coresurface/__CS_CN_PUSH_AUROGON_V1__#" "Aurogon preserves vendor section and appends marked CoreSurface section"
+assert_file_contains "$SB_SETTINGS_DB" "com.whatsapp/com.google.android.c2dm.intent.RECEIVE" "Aurogon includes discovered WhatsApp FCM receiver"
+assert_file_contains "$SB_SETTINGS_DB" "org.telegram.messenger/com.google.android.c2dm.intent.RECEIVE" "Aurogon includes discovered Telegram FCM receiver"
+assert_file_contains "$SB/appops.db" "com.whatsapp|10008=allow" "MIUI Autostart Op 10008 set to allow for user FCM app (WhatsApp)"
+assert_file_contains "$SB/appops.db" "org.telegram.messenger|10008=allow" "MIUI Autostart Op 10008 set to allow from default for user FCM app (Telegram)"
+assert_file_contains "$SB/appops.db" "com.miui.securitycenter|10008=ignore" "MIUI Autostart Op 10008 NEVER modifies Xiaomi system package"
+assert_file_contains "$SB/appops.db" "com.google.android.gms|WAKE_LOCK=allow" "GMS restricted WAKE_LOCK restored to allow"
+
+_thaw_line=$(grep -n 'REFRESH_WHITE_LIST_ACTION' "$SB/events.log" | head -n 1 | cut -d ':' -f 1)
+_chimera_line=$(grep -n 'CHIMERA_THAW' "$SB/events.log" | head -n 1 | cut -d ':' -f 1)
+_reconn_line=$(grep -n 'GCM_RECONNECT' "$SB/events.log" | head -n 1 | cut -d ':' -f 1)
+if [ -n "$_thaw_line" ] && [ -n "$_chimera_line" ] && [ -n "$_reconn_line" ] && [ "$_thaw_line" -lt "$_reconn_line" ] && [ "$_chimera_line" -lt "$_reconn_line" ]; then
+  pass "Ordered wake sequence executes GMS Thaw (REFRESH_WHITE_LIST_ACTION + Chimera) BEFORE GCM_RECONNECT"
+else
+  fail "Ordered wake sequence order invalid (thaw=$_thaw_line chimera=$_chimera_line reconn=$_reconn_line)"
+fi
+
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_GREEZER=disabled" "Live verifier confirms Greezer mGmsLimitEnabled=false"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_GMS_FREEZES=0" "Live verifier extracts GMS freeze count=0"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_AUROGON_APPS=4" "Live verifier counts 4 Aurogon FCM apps"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_AUTOSTART_APPS=3" "Live verifier counts 3 user-installed Autostart FCM apps"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_FCM_SOCKET=connected" "Live verifier detects active port 5228 (:146C) FCM socket"
+
+# Full clean rollback
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_CN_PUSH_FIX 0 >/dev/null
+assert_file_contains "$SB_SETTINGS_DB" "system|com.miui.game.allowlist=com.miHoYo.Yuanshen" "Rollback restores com.miui.game.allowlist to com.miHoYo.Yuanshen"
+assert_file_not_contains "$SB_SETTINGS_DB" "com.miHoYo.Yuanshen_com.google.android.gms" "Rollback removes GMS from com.miui.game.allowlist"
+assert_file_contains "$SB_SETTINGS_DB" "global|aurogon_enable=vendor_rule:true#foo/bar" "Rollback strips only CoreSurface Aurogon section and preserves vendor rule"
+assert_file_not_contains "$SB_SETTINGS_DB" "__CS_CN_PUSH_AUROGON_V1__" "Rollback removes CoreSurface Aurogon marker cleanly"
+assert_file_contains "$SB/appops.db" "com.whatsapp|10008=ignore" "Rollback restores WhatsApp Op 10008 to ignore"
+assert_file_contains "$SB/appops.db" "org.telegram.messenger|10008=default" "Rollback restores Telegram Op 10008 to default"
+assert_file_contains "$SB/appops.db" "com.google.android.gms|WAKE_LOCK=ignore" "Rollback restores GMS WAKE_LOCK to ignore"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=disabled" "Rollback updates VERIFY_FEAT_CN_PUSH_FIX=disabled"
+
+# Verify empty com.miui.game.allowlist rollback writes "" (NOT delete) so HyperOS 4 clears memory list
+awk -F '|' '$2 !~ /^com\.miui\.game\.allowlist=/ { print $0 }' "$SB_SETTINGS_DB" > "$SB_SETTINGS_DB.tmp"
+mv -f "$SB_SETTINGS_DB.tmp" "$SB_SETTINGS_DB"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_CN_PUSH_FIX 1 >/dev/null
+assert_file_contains "$SB_SETTINGS_DB" "system|com.miui.game.allowlist=com.google.android.gms" "Re-enabling populates empty com.miui.game.allowlist with GMS"
+: > "$SB_SETTINGS_LOG"
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_CN_PUSH_FIX 0 >/dev/null
+assert_file_contains "$SB_SETTINGS_LOG" "--user 0 put system com.miui.game.allowlist " "Empty NightDoze rollback writes empty string instead of delete"
+assert_file_not_contains "$SB_SETTINGS_LOG" "--user 0 delete system com.miui.game.allowlist" "Empty NightDoze rollback never calls delete"
+
+# 36d: Live drift detection & bounded Deep-Sleep-Safe Drift Guard self-heal
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" \
+  sh "$SB_MOD/lib/webui_ctl.sh" set FEAT_CN_PUSH_FIX 1 >/dev/null
+
+# Simulate PowerKeeper + Joyose wiping GMS from MILLET, NightDoze, and PowerKeeper DB
+printf 'com.google.android.gms=miuiAuto\ncom.google.android.gsf=miuiAuto\ncom.android.vending=miuiAuto\n' > "$SB/pk_table.db"
+awk -F '|' '
+  $2 ~ /^MILLET_NO_RESTRICT_APP=/ { print "system|MILLET_NO_RESTRICT_APP=com.whatsapp"; next }
+  $2 ~ /^com\.miui\.game\.allowlist=/ { print "system|com.miui.game.allowlist="; next }
+  { print $0 }
+' "$SB_SETTINGS_DB" > "$SB_SETTINGS_DB.tmp"
+mv -f "$SB_SETTINGS_DB.tmp" "$SB_SETTINGS_DB"
+
+# Run verifier alone -> must honestly detect drift!
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" \
+  sh -c '. "$1/lib/detect.sh"; . "$1/lib/watchdog.sh"; . "$1/lib/camera_probe.sh"; . "$1/lib/haptic_probe.sh"; . "$1/lib/cn_push_fix.sh"; . "$1/lib/verifier.sh"; cs_detect_rom || true; cs_detect_ram_tier; cs_load_config "$2/config.prop"; cs_resolve_features; cs_verifier_run' _ "$SB_MOD" "$SB_STATE"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_MILLET=0" "Live verifier honestly detects wiped MILLET (0)"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_CNP_GAME_ALLOW=0" "Live verifier honestly detects wiped NightDoze gate (0)"
+assert_file_contains "$SB_STATE/verify.state" "VERIFY_FEAT_CN_PUSH_FIX=ignored_by_rom" "Live verifier marks drifted CN Push as ignored_by_rom"
+
+# Launch bounded Deep-Sleep-Safe Drift Guard (1 iteration) and verify self-heal + clean exit
+PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MODDIR="$SB_MOD" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" \
+  CORESURFACE_CN_PUSH_GUARD_ENABLE=1 CORESURFACE_CN_PUSH_GUARD_INTERVAL=0 CORESURFACE_CN_PUSH_GUARD_MAX_ITER=1 \
+  sh -c '. "$1/lib/detect.sh"; . "$1/lib/watchdog.sh"; . "$1/lib/cn_push_fix.sh"; cs_detect_rom || true; cs_load_config "$2/config.prop"; cs_cn_push_guard_start; gpid=$(cat "$2/cn_push_guard.pid" 2>/dev/null || true); w=0; while [ -n "$gpid" ] && kill -0 "$gpid" 2>/dev/null && [ "$w" -lt 50 ]; do /bin/sleep 0.1 2>/dev/null || break; w=$((w + 1)); done' _ "$SB_MOD" "$SB_STATE"
+assert_file_contains "$SB_SETTINGS_DB" "system|MILLET_NO_RESTRICT_APP=com.whatsapp,com.google.android.gms" "Drift Guard heals wiped MILLET_NO_RESTRICT_APP"
+assert_file_contains "$SB_SETTINGS_DB" "system|com.miui.game.allowlist=com.google.android.gms" "Drift Guard heals wiped NightDoze com.miui.game.allowlist"
+assert_file_contains "$SB_STATE/coresurface.log" "CN Push Guard: repaired drift" "Drift Guard logs repaired drift event"
+_guard_pid_state=$(if [ -f "$SB_STATE/cn_push_guard.pid" ]; then printf 'exists'; else printf 'cleaned'; fi)
+assert_eq "$_guard_pid_state" "cleaned" "Bounded Drift Guard cleans PID file cleanly upon exit"
+_guard_boot_state=$(if [ ! -f "$SB_STATE/cn_push_guard.boot" ]; then printf 'cleaned'; else printf 'exists'; fi)
+assert_eq "$_guard_boot_state" "cleaned" "Bounded Drift Guard cleans boot_id file cleanly upon exit"
+
+printf 'boot-new-2222\n' > "$SB/boot_id.mock"
+printf '%s\n' "$$" > "$SB_STATE/cn_push_guard.pid"
+printf 'boot-old-1111\n' > "$SB_STATE/cn_push_guard.boot"
+_stale_running=$(CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_BOOT_ID_FILE="$SB/boot_id.mock" \
+  sh -c '. "$1/lib/detect.sh"; . "$1/lib/watchdog.sh"; . "$1/lib/cn_push_fix.sh"; if cs_cn_push_guard_is_running; then printf running; else printf not_running; fi' _ "$SB_MOD")
+assert_eq "$_stale_running" "not_running" "Drift Guard rejects live recycled PID from previous boot_id"
+
+printf '%s\n' "$$" > "$SB_STATE/cn_push_guard.pid"
+printf 'boot-old-1111\n' > "$SB_STATE/cn_push_guard.boot"
+CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_BOOT_ID_FILE="$SB/boot_id.mock" \
+  sh -c '. "$1/lib/detect.sh"; . "$1/lib/watchdog.sh"; . "$1/lib/cn_push_fix.sh"; cs_cn_push_guard_stop' _ "$SB_MOD"
+_stale_cleanup=$(if [ ! -f "$SB_STATE/cn_push_guard.pid" ] && [ ! -f "$SB_STATE/cn_push_guard.boot" ]; then printf 'cleaned'; else printf 'leftover'; fi)
+assert_eq "$_stale_cleanup" "cleaned" "Stale boot_id cs_cn_push_guard_stop spares recycled PID and removes stale pid/boot files"
+
+# 36e: WebUI cn-push-repair, diag-report CN Push telemetry & HTML/JS inspector assertions
+_repair_out=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" \
+  sh "$SB_MOD/lib/webui_ctl.sh" cn-push-repair)
+printf '%s\n' "$_repair_out" > "$SB/repair.out"
+assert_file_contains "$SB/repair.out" "CN Push Repair: status=verified_active" "webui_ctl.sh cn-push-repair reports verified_active"
+assert_file_contains "$SB/repair.out" "FCM=connected" "webui_ctl.sh cn-push-repair reports FCM=connected"
+
+_diag36=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  CORESURFACE_PK_RETRY_DELAY=0 CORESURFACE_PROC_NET_TCP="$SB/proc_net_tcp" CORESURFACE_PROC_NET_ROUTE="$SB/proc_net_route" \
+  sh "$SB_MOD/lib/webui_ctl.sh" diag-report)
+printf '%s\n' "$_diag36" > "$SB/diag36.txt"
+assert_file_contains "$SB/diag36.txt" "CN Push Engine: status=verified_active" "diag-report outputs dedicated CN Push Engine telemetry"
+assert_file_contains "$SB/diag36.txt" "NightDoze=1" "diag-report includes NightDoze status"
+assert_file_contains "$SB/diag36.txt" "Socket=connected" "diag-report includes live FCM socket state"
+
+_status36=$(PATH="$SB_BIN:$PATH" CORESURFACE_STATE_DIR="$SB_STATE" CORESURFACE_MEMINFO="$SB_MEMINFO" \
+  sh "$SB_MOD/lib/webui_ctl.sh" status)
+printf '%s\n' "$_status36" > "$SB/status36.out"
+assert_file_contains "$SB/status36.out" "verify_cnp_game_allow=1" "WebUI status emits verify_cnp_game_allow"
+assert_file_contains "$SB/status36.out" "verify_cnp_fcm_socket=connected" "WebUI status emits verify_cnp_fcm_socket"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'id="cnp-inspector-list"' "WebUI exposes CN Push Live Inspector"
+assert_file_contains "$REPO_ROOT/webroot/index.html" 'id="btn-cnp-repair"' "WebUI exposes Repair & Reconnect FCM button"
+assert_file_contains "$REPO_ROOT/webroot/app.js" 'cn-push-repair' "WebUI app.js invokes cn-push-repair command"
+assert_file_contains "$REPO_ROOT/webroot/app.js" 'cnp-inspector-list' "WebUI app.js populates cnp-inspector-list"
 
 # ---------------------------------------------------------------------------
 printf '\nResults: %s passed, %s failed\n' "$PASS_COUNT" "$FAIL_COUNT"

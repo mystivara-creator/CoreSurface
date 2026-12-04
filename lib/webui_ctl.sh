@@ -126,7 +126,7 @@ cs_module_version() {
       fi
     done < "$MODDIR/module.prop"
   fi
-  printf '%s' "${_cs_mv:-v1.6.2}"
+  printf '%s' "${_cs_mv:-v1.6.3}"
 }
 
 cs_clear_legacy_overrides() {
@@ -197,6 +197,7 @@ cs_cmd_status() {
 
   # Single-pass pure-POSIX read of verify.state (0 awk forks)
   _v_faod="" _v_faud="" _v_fsu="" _v_fbl="" _v_fce="" _v_fan="" _v_fcam="" _v_fleica="" _v_fad="" _v_fhap="" _v_fcnp=""
+  _v_cnp_pk="" _v_cnp_millet="" _v_cnp_game="" _v_cnp_grz="" _v_cnp_frz="" _v_cnp_au="" _v_cnp_as="" _v_cnp_sock="" _v_cnp_guard=""
   _v_adp="" _v_adh=""
   _v_xmlm="" _v_rroa="" _v_rrot="" _v_ptot="" _v_pmat="" _v_fver="" _v_fev="" _v_pct=""
   if [ -r "$CS_VERIFY_FILE" ]; then
@@ -210,6 +211,15 @@ cs_cmd_status() {
         VERIFY_FEAT_AD_GUARD)       _v_fad="$_cs_vv" ;;
         VERIFY_FEAT_HAPTIC_PRO)     _v_fhap="$_cs_vv" ;;
         VERIFY_FEAT_CN_PUSH_FIX)    _v_fcnp="$_cs_vv" ;;
+        VERIFY_CNP_PK)              _v_cnp_pk="$_cs_vv" ;;
+        VERIFY_CNP_MILLET)          _v_cnp_millet="$_cs_vv" ;;
+        VERIFY_CNP_GAME_ALLOW)      _v_cnp_game="$_cs_vv" ;;
+        VERIFY_CNP_GREEZER)         _v_cnp_grz="$_cs_vv" ;;
+        VERIFY_CNP_GMS_FREEZES)     _v_cnp_frz="$_cs_vv" ;;
+        VERIFY_CNP_AUROGON_APPS)    _v_cnp_au="$_cs_vv" ;;
+        VERIFY_CNP_AUTOSTART_APPS)  _v_cnp_as="$_cs_vv" ;;
+        VERIFY_CNP_FCM_SOCKET)      _v_cnp_sock="$_cs_vv" ;;
+        VERIFY_CNP_GUARD)           _v_cnp_guard="$_cs_vv" ;;
         VERIFY_AD_PKGS_DISABLED)    _v_adp="$_cs_vv" ;;
         VERIFY_AD_HOSTS_STATUS)     _v_adh="$_cs_vv" ;;
         VERIFY_FEAT_BLUR)           _v_fbl="$_cs_vv" ;;
@@ -330,6 +340,15 @@ cs_cmd_status() {
   printf 'verify_feat_ad_guard=%s\n' "$_v_fad"
   printf 'verify_feat_haptic_pro=%s\n' "$_v_fhap"
   printf 'verify_feat_cn_push_fix=%s\n' "$_v_fcnp"
+  printf 'verify_cnp_pk=%s\n' "$_v_cnp_pk"
+  printf 'verify_cnp_millet=%s\n' "$_v_cnp_millet"
+  printf 'verify_cnp_game_allow=%s\n' "$_v_cnp_game"
+  printf 'verify_cnp_greezer=%s\n' "$_v_cnp_grz"
+  printf 'verify_cnp_gms_freezes=%s\n' "$_v_cnp_frz"
+  printf 'verify_cnp_aurogon_apps=%s\n' "$_v_cnp_au"
+  printf 'verify_cnp_autostart_apps=%s\n' "$_v_cnp_as"
+  printf 'verify_cnp_fcm_socket=%s\n' "$_v_cnp_sock"
+  printf 'verify_cnp_guard=%s\n' "$_v_cnp_guard"
   printf 'verify_feat_blur=%s\n' "$_v_fbl"
   printf 'verify_feat_animations=%s\n' "$_v_fan"
   printf 'verify_feat_color_expert=%s\n' "$_v_fce"
@@ -488,6 +507,25 @@ cs_cmd_camera_rollback() {
   cs_verifier_run || true
 }
 
+cs_cmd_cn_push_repair() {
+  cs_ensure_config || return 1
+  cs_detect_rom || true
+  cs_detect_ram_tier
+  cs_load_config "$CS_CONFIG_FILE"
+  cs_resolve_features
+  cs_cn_push_sync 1 || true
+  cs_verifier_run || true
+  cs_log "WebUI triggered CN Push Repair & FCM Reconnect (status=${CS_CNP_V_RESULT:-unknown}, pk=${CS_CNP_V_PK:-unavailable}, millet=${CS_CNP_V_MILLET:-0}, night=${CS_CNP_V_GAME_ALLOW:-0}, aurogon=${CS_CNP_V_AUROGON_APPS:-0}, sock=${CS_CNP_V_FCM_SOCKET:-unknown})."
+  printf 'CN Push Repair: status=%s | PK=%s | MILLET=%s | NightDoze=%s | Aurogon=%s apps | Autostart=%s | FCM=%s.\n' \
+    "${CS_CNP_V_RESULT:-skipped}" \
+    "${CS_CNP_V_PK:-unavailable}" \
+    "${CS_CNP_V_MILLET:-0}" \
+    "${CS_CNP_V_GAME_ALLOW:-0}" \
+    "${CS_CNP_V_AUROGON_APPS:-0}" \
+    "${CS_CNP_V_AUTOSTART_APPS:-0}" \
+    "${CS_CNP_V_FCM_SOCKET:-unknown}"
+}
+
 cs_cmd_diag_report() {
   cs_ensure_config || true
   cs_detect_rom || true
@@ -540,6 +578,17 @@ cs_cmd_diag_report() {
     "$(cs_verify_get VERIFY_AD_PKGS_DISABLED)" \
     "$(cs_verify_get VERIFY_AD_HOSTS_STATUS)" \
     "$(cs_verify_get VERIFY_FEAT_CN_PUSH_FIX)"
+  printf 'CN Push Engine: status=%s | PK=%s | MILLET=%s | NightDoze=%s | Greezer=%s (freezes=%s) | Aurogon=%s apps | Autostart=%s | Socket=%s | Guard=%s\n' \
+    "$(cs_verify_get VERIFY_FEAT_CN_PUSH_FIX)" \
+    "$(cs_verify_get VERIFY_CNP_PK)" \
+    "$(cs_verify_get VERIFY_CNP_MILLET)" \
+    "$(cs_verify_get VERIFY_CNP_GAME_ALLOW)" \
+    "$(cs_verify_get VERIFY_CNP_GREEZER)" \
+    "$(cs_verify_get VERIFY_CNP_GMS_FREEZES)" \
+    "$(cs_verify_get VERIFY_CNP_AUROGON_APPS)" \
+    "$(cs_verify_get VERIFY_CNP_AUTOSTART_APPS)" \
+    "$(cs_verify_get VERIFY_CNP_FCM_SOCKET)" \
+    "$(cs_verify_get VERIFY_CNP_GUARD)"
   printf 'Haptic Engine: status=%s | Class=%s | Motor=%s | Amp=%s Prim=%s RichTap=%s\n' \
     "$(cs_verify_get VERIFY_FEAT_HAPTIC_PRO)" \
     "$(cs_haptic_class_label)" "${CS_HAPTIC_STOCK_MOTOR:-unknown}" \
@@ -670,6 +719,7 @@ case "${1:-}" in
   set)             cs_ctl_lock && cs_cmd_set "${2:-}" "${3:-}" ;;
   preset)          cs_ctl_lock && cs_cmd_preset "${2:-}" ;;
   hot-sync)        cs_ctl_lock && cs_cmd_hot_sync ;;
+  cn-push-repair)  cs_ctl_lock && cs_cmd_cn_push_repair ;;
   camera-health)   cs_ctl_lock && cs_cmd_camera_health ;;
   camera-rollback) cs_ctl_lock && cs_cmd_camera_rollback ;;
   diag-report)     cs_cmd_diag_report ;;
@@ -678,7 +728,7 @@ case "${1:-}" in
   import-config)   cs_ctl_lock && cs_cmd_import_config "${2:-}" ;;
   reset-safemode)  cs_ctl_lock && cs_cmd_reset_safemode ;;
   *)
-    printf 'Usage: %s {status|tier <auto|low|balanced_pro|flagship>|set <KEY> <VALUE>|preset <...>|hot-sync|camera-health|camera-rollback|diag-report|export-diag [path]|export-config [path]|import-config [path]|reset-safemode}\n' "$0" >&2
+    printf 'Usage: %s {status|tier <auto|low|balanced_pro|flagship>|set <KEY> <VALUE>|preset <...>|hot-sync|cn-push-repair|camera-health|camera-rollback|diag-report|export-diag [path]|export-config [path]|import-config [path]|reset-safemode}\n' "$0" >&2
     exit 1
     ;;
 esac
