@@ -991,7 +991,7 @@ cs_cn_push_guard_start() {
     _cs_g_iter=0
     while :; do
       if [ "$_cs_g_int" -gt 0 ] 2>/dev/null; then
-        sleep "$_cs_g_int" </dev/null >/dev/null 2>&1 &
+        sleep "$_cs_g_int" >/dev/null 2>&1 &
         _cs_g_sleep_pid=$!
         wait "$_cs_g_sleep_pid" 2>/dev/null || true
         _cs_g_sleep_pid=""
