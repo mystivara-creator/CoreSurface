@@ -210,3 +210,142 @@ cs_watchdog_monitor_systemui() {
   cs_log "Watchdog: SystemUI stable (PID=${_cs_initial_pid}) for ${_cs_health_secs}s. Reset boot_strikes=0, status=healthy."
   return 0
 }
+
+# Unified cached BusyBox discovery (probed once per process).
+CS_CACHED_BUSYBOX=""
+CS_CACHED_BUSYBOX_PROBED=0
+
+cs_find_busybox() {
+  if [ "$CS_CACHED_BUSYBOX_PROBED" -eq 1 ]; then
+    [ -n "$CS_CACHED_BUSYBOX" ] || return 1
+    printf '%s' "$CS_CACHED_BUSYBOX"
+    return 0
+  fi
+  CS_CACHED_BUSYBOX_PROBED=1
+  for _cs_fbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+    if [ -x "$_cs_fbb" ]; then
+      CS_CACHED_BUSYBOX="$_cs_fbb"
+      printf '%s' "$CS_CACHED_BUSYBOX"
+      return 0
+    fi
+  done
+  if command -v busybox >/dev/null 2>&1; then
+    CS_CACHED_BUSYBOX=$(command -v busybox)
+    printf '%s' "$CS_CACHED_BUSYBOX"
+    return 0
+  fi
+  CS_CACHED_BUSYBOX=""
+  return 1
+}
+
+cs_is_binder_err() {
+  case "$1" in
+    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+cs_sh_quote_cmd() {
+  _cs_sq_out=""
+  for _cs_sq_a in "$@"; do
+    _cs_sq_q=$(printf '%s' "$_cs_sq_a" | sed "s/'/'\\\\''/g")
+    if [ -z "$_cs_sq_out" ]; then
+      _cs_sq_out="'${_cs_sq_q}'"
+    else
+      _cs_sq_out="${_cs_sq_out} '${_cs_sq_q}'"
+    fi
+  done
+  printf '%s' "$_cs_sq_out"
+}
+
+_cs_binder_check_result() {
+  _cs_bc_bin=$1
+  _cs_bc_a1=$2
+  _cs_bc_a2=$3
+  _cs_bc_rc=$4
+  if [ "$_cs_bc_rc" -eq 0 ] && ! cs_is_binder_err "$CS_BINDER_OUT"; then
+    if [ "$_cs_bc_bin" = "cmd" ] && [ "$_cs_bc_a1" = "overlay" ] && [ "$_cs_bc_a2" = "list" ] && [ -z "$CS_BINDER_OUT" ]; then
+      return 1
+    fi
+    return 0
+  fi
+  if [ "$_cs_bc_bin" = "pm" ] && [ "$_cs_bc_a1" = "path" ] && [ -z "$CS_BINDER_OUT" ]; then
+    return 0
+  fi
+  return 1
+}
+
+_cs_binder_try_transport() {
+  _cs_bt_tr=$1
+  shift
+  _cs_bt_bin=$1
+  _cs_bt_a1=${2:-}
+  _cs_bt_a2=${3:-}
+  CS_BINDER_OUT=""
+
+  case "$_cs_bt_tr" in
+    direct)
+      CS_BINDER_OUT=$("$@" </dev/null 2>&1)
+      _cs_bt_rc=$?
+      ;;
+    runcon_shell)
+      command -v runcon >/dev/null 2>&1 || return 127
+      cs_find_busybox >/dev/null || return 127
+      CS_BINDER_OUT=$(runcon u:r:shell:s0 "$CS_CACHED_BUSYBOX" setuidgid 2000 "$@" </dev/null 2>&1)
+      _cs_bt_rc=$?
+      ;;
+    su2000)
+      command -v su >/dev/null 2>&1 || return 127
+      _cs_bt_qcmd=$(cs_sh_quote_cmd "$@")
+      CS_BINDER_OUT=$(su 2000 -c "$_cs_bt_qcmd" </dev/null 2>&1)
+      _cs_bt_rc=$?
+      ;;
+    su_shell)
+      command -v su >/dev/null 2>&1 || return 127
+      _cs_bt_qcmd=$(cs_sh_quote_cmd "$@")
+      CS_BINDER_OUT=$(su --context u:r:shell:s0 2000 -c "$_cs_bt_qcmd" </dev/null 2>&1)
+      _cs_bt_rc=$?
+      ;;
+    setuidgid)
+      cs_find_busybox >/dev/null || return 127
+      CS_BINDER_OUT=$("$CS_CACHED_BUSYBOX" setuidgid 2000 "$@" </dev/null 2>&1)
+      _cs_bt_rc=$?
+      ;;
+    *)
+      return 127
+      ;;
+  esac
+
+  _cs_binder_check_result "$_cs_bt_bin" "$_cs_bt_a1" "$_cs_bt_a2" "$_cs_bt_rc"
+}
+
+# Unified Android 15/16/17 Binder-safe command runner with per-process transport caching.
+# Sets: CS_BINDER_OUT, CS_BINDER_TRANSPORT. Returns 0 on success, 1 on Binder error, 127 if missing.
+CS_BINDER_TRANSPORT=""
+CS_BINDER_OUT=""
+
+cs_binder_exec() {
+  _cs_be_bin=${1:-}
+  CS_BINDER_OUT=""
+  [ -n "$_cs_be_bin" ] || return 127
+  command -v "$_cs_be_bin" >/dev/null 2>&1 || return 127
+
+  if [ -n "$CS_BINDER_TRANSPORT" ]; then
+    if _cs_binder_try_transport "$CS_BINDER_TRANSPORT" "$@"; then
+      return 0
+    fi
+    CS_BINDER_TRANSPORT=""
+  fi
+
+  for _cs_be_tr in direct runcon_shell su2000 su_shell setuidgid; do
+    _cs_binder_try_transport "$_cs_be_tr" "$@"
+    _cs_be_rc=$?
+    [ "$_cs_be_rc" -eq 127 ] && continue
+    if [ "$_cs_be_rc" -eq 0 ]; then
+      CS_BINDER_TRANSPORT="$_cs_be_tr"
+      return 0
+    fi
+  done
+
+  return 1
+}

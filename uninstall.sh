@@ -37,10 +37,19 @@ if [ -r "$MODDIR/lib/ad_guard.sh" ]; then
   cs_ad_guard_rollback_all || true
 fi
 
-if [ -r "$MODDIR/lib/cn_push_fix.sh" ]; then
-  # shellcheck source=lib/cn_push_fix.sh
-  . "$MODDIR/lib/cn_push_fix.sh"
-  cs_cn_push_rollback || true
+if [ -r "$CS_STATE_DIR/cn_push_guard.pid" ]; then
+  _cs_un_gpid=$(head -n 1 "$CS_STATE_DIR/cn_push_guard.pid" 2>/dev/null | tr -d ' \t\r\n')
+  case "$_cs_un_gpid" in
+    ''|*[!0-9]*) ;;
+    *)
+      if [ -r "/proc/${_cs_un_gpid}/cmdline" ]; then
+        _cs_un_gcmd=$(tr '\0' ' ' < "/proc/${_cs_un_gpid}/cmdline" 2>/dev/null || true)
+        case "$_cs_un_gcmd" in
+          *[sS][hH]*|*busybox*) kill "$_cs_un_gpid" 2>/dev/null || true ;;
+        esac
+      fi
+      ;;
+  esac
 fi
 
 if [ -d "$CS_STATE_DIR" ]; then

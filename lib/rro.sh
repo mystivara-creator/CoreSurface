@@ -39,8 +39,9 @@ cs_rro_clear() {
 
   cs_watchdog_init_dir || return 0
   : > "$CS_RRO_STAGED_LIST"
-  cs_state_set "RRO_STAGED_COUNT" "0"
-  cs_state_set "VIDEO_DEPTH_STATUS" "disabled"
+  cs_state_set_batch \
+    "RRO_STAGED_COUNT=0" \
+    "VIDEO_DEPTH_STATUS=disabled"
   return 0
 }
 
@@ -65,7 +66,7 @@ cs_rro_remove_unwanted() {
   [ -d "$_cs_ru_dst_dir" ] || return 0
   for _cs_existing in "$_cs_ru_dst_dir"/CoreSurface*.apk; do
     [ -e "$_cs_existing" ] || break
-    _cs_base=$(basename "$_cs_existing")
+    _cs_base=${_cs_existing##*/}
     if ! grep -F -q "${_cs_base}|" "$CS_RRO_STAGED_LIST" 2>/dev/null; then
       rm -f "$_cs_existing" 2>/dev/null || true
     fi
@@ -81,6 +82,8 @@ cs_rro_stage() {
   cs_watchdog_init_dir || return 0
   : > "$CS_RRO_STAGED_LIST"
   CS_RRO_COUNT=0
+  _cs_rro_st="skipped"
+  _cs_vd_st="disabled"
 
   # 1. Clean-Room RRO APKs
   if [ "$EFF_FEAT_RRO_OVERLAYS" = "1" ]; then
@@ -109,24 +112,22 @@ cs_rro_stage() {
       fi
 
       cs_rro_remove_unwanted "$_cs_rs_dst"
-      cs_state_set "RRO_STAGED_COUNT" "$CS_RRO_COUNT"
       if [ "$CS_RRO_COUNT" -gt 0 ]; then
-        cs_state_set "RRO_STATUS" "staged"
+        _cs_rro_st="staged"
         cs_log "RRO Manager: synced ${CS_RRO_COUNT} clean-room overlays (SELinux system_file)."
       else
         rmdir "$_cs_rs_dst" 2>/dev/null || true
-        cs_state_set "RRO_STATUS" "skipped"
+        _cs_rro_st="skipped"
       fi
     else
-      cs_state_set "RRO_STATUS" "skipped"
+      _cs_rro_st="skipped"
     fi
   else
     if [ -d "$_cs_rs_dst" ]; then
       rm -f "$_cs_rs_dst"/CoreSurface*.apk 2>/dev/null || true
       rmdir "$_cs_rs_dst" 2>/dev/null || true
     fi
-    cs_state_set "RRO_STAGED_COUNT" "0"
-    cs_state_set "RRO_STATUS" "disabled"
+    _cs_rro_st="disabled"
   fi
 
   # 2. Lockscreen Video Depth zero-byte marker
@@ -134,9 +135,9 @@ cs_rro_stage() {
   if [ "$EFF_FEAT_VIDEO_DEPTH" = "1" ]; then
     if mkdir -p "$_cs_vd_dir" 2>/dev/null; then
       [ -f "$_cs_vd_dir/enable_video_depth" ] || : > "$_cs_vd_dir/enable_video_depth"
-      cs_state_set "VIDEO_DEPTH_STATUS" "staged"
+      _cs_vd_st="staged"
     else
-      cs_state_set "VIDEO_DEPTH_STATUS" "skipped"
+      _cs_vd_st="skipped"
     fi
   else
     if [ -e "$_cs_vd_dir/enable_video_depth" ]; then
@@ -145,8 +146,13 @@ cs_rro_stage() {
       rmdir "$_cs_rs_moddir/system/product/media/wallpaper" 2>/dev/null || true
       rmdir "$_cs_rs_moddir/system/product/media" 2>/dev/null || true
     fi
-    cs_state_set "VIDEO_DEPTH_STATUS" "disabled"
+    _cs_vd_st="disabled"
   fi
+
+  cs_state_set_batch \
+    "RRO_STAGED_COUNT=$CS_RRO_COUNT" \
+    "RRO_STATUS=$_cs_rro_st" \
+    "VIDEO_DEPTH_STATUS=$_cs_vd_st"
 
   # Clean up empty parent directories if nothing is staged
   rmdir "$_cs_rs_moddir/system/product" 2>/dev/null || true
@@ -157,79 +163,11 @@ cs_rro_stage() {
   return 0
 }
 
-_cs_rro_find_busybox() {
-  for _cs_rbb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
-    if [ -x "$_cs_rbb" ]; then
-      printf '%s' "$_cs_rbb"
-      return 0
-    fi
-  done
-  if command -v busybox >/dev/null 2>&1; then
-    command -v busybox
-    return 0
-  fi
-  return 1
-}
-
-_cs_rro_is_err_output() {
-  case "$1" in
-    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-# Helper: run `cmd overlay ...` across Android 15/16 KernelSU Binder contexts (direct -> runcon u:r:shell:s0 -> su 2000 -> su_shell -> setuidgid)
+# Helper: run `cmd overlay ...` via unified cached Binder transport (lib/watchdog.sh)
 _cs_rro_cmd_overlay() {
-  _cs_rc_out=$(cmd overlay "$@" </dev/null 2>&1)
-  _cs_rc_st=$?
-  _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
-  if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
-    printf '%s' "$_cs_rc_out"
+  if cs_binder_exec cmd overlay "$@"; then
+    printf '%s' "$CS_BINDER_OUT"
     return 0
-  fi
-
-  _cs_rro_bb=$(_cs_rro_find_busybox || true)
-  if [ -n "$_cs_rro_bb" ] && command -v runcon >/dev/null 2>&1; then
-    _cs_rc_out=$(runcon u:r:shell:s0 "$_cs_rro_bb" setuidgid 2000 cmd overlay "$@" </dev/null 2>&1)
-    _cs_rc_st=$?
-    _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
-    if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
-      printf '%s' "$_cs_rc_out"
-      return 0
-    fi
-  fi
-
-  if command -v su >/dev/null 2>&1; then
-    _cs_rc_qcmd="cmd overlay"
-    for _cs_rc_a in "$@"; do
-      _cs_rc_qa=$(printf '%s' "$_cs_rc_a" | sed "s/'/'\\\\''/g")
-      _cs_rc_qcmd="${_cs_rc_qcmd} '${_cs_rc_qa}'"
-    done
-    _cs_rc_out=$(su 2000 -c "$_cs_rc_qcmd" </dev/null 2>&1)
-    _cs_rc_st=$?
-    _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
-    if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
-      printf '%s' "$_cs_rc_out"
-      return 0
-    fi
-
-    _cs_rc_out=$(su --context u:r:shell:s0 2000 -c "$_cs_rc_qcmd" </dev/null 2>&1)
-    _cs_rc_st=$?
-    _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
-    if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
-      printf '%s' "$_cs_rc_out"
-      return 0
-    fi
-  fi
-
-  if [ -n "$_cs_rro_bb" ]; then
-    _cs_rc_out=$("$_cs_rro_bb" setuidgid 2000 cmd overlay "$@" </dev/null 2>&1)
-    _cs_rc_st=$?
-    _cs_rro_is_err_output "$_cs_rc_out" && _cs_rc_st=1
-    if [ "$_cs_rc_st" -eq 0 ] && { [ -n "$_cs_rc_out" ] || [ "$1" != "list" ]; }; then
-      printf '%s' "$_cs_rc_out"
-      return 0
-    fi
   fi
   return 1
 }

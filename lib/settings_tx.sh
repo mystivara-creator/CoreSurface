@@ -38,6 +38,10 @@ cs_settings_binder_mark_blocked() {
 }
 
 cs_settings_find_busybox() {
+  if command -v cs_find_busybox >/dev/null 2>&1; then
+    cs_find_busybox
+    return $?
+  fi
   for _cs_bb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
     if [ -x "$_cs_bb" ]; then
       printf '%s' "$_cs_bb"
@@ -413,9 +417,10 @@ cs_settings_rollback_all() {
   : > "$_cs_rba_rem"
   _cs_rba_failed=0
 
+  _cs_rba_cr=$(printf '\r')
   while IFS='=' read -r _cs_id _cs_orig || [ -n "$_cs_id" ]; do
-    _cs_id=$(printf '%s' "$_cs_id" | tr -d '\r')
-    _cs_orig=$(printf '%s' "$_cs_orig" | tr -d '\r')
+    _cs_id=${_cs_id%"$_cs_rba_cr"}
+    _cs_orig=${_cs_orig%"$_cs_rba_cr"}
     [ -n "$_cs_id" ] || continue
 
     _cs_ns=${_cs_id%%|*}

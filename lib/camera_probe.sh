@@ -223,10 +223,11 @@ cs_camera_load_caps() {
   _cs_cfile="${_cs_cdir}/camera_caps.prop"
   _cs_wfile="${_cs_cdir}/camera_watchdog.state"
 
+  _cs_cr=$(printf '\r')
   if [ -r "$_cs_cfile" ]; then
     while IFS='=' read -r _ck _cv || [ -n "$_ck" ]; do
-      _ck=$(printf '%s' "$_ck" | tr -d '\r')
-      _cv=$(printf '%s' "$_cv" | tr -d '\r')
+      _ck=${_ck%"$_cs_cr"}
+      _cv=${_cv%"$_cs_cr"}
       case "$_ck" in
         CAM_PROBED)            CS_CAM_PROBED="$_cv" ;;
         CAM_ISP)               CS_CAM_ISP="$_cv" ;;
@@ -248,8 +249,8 @@ cs_camera_load_caps() {
 
   if [ -r "$_cs_wfile" ]; then
     while IFS='=' read -r _wk _wv || [ -n "$_wk" ]; do
-      _wk=$(printf '%s' "$_wk" | tr -d '\r')
-      _wv=$(printf '%s' "$_wv" | tr -d '\r')
+      _wk=${_wk%"$_cs_cr"}
+      _wv=${_wv%"$_cs_cr"}
       case "$_wk" in
         CAM_CRASH_COUNT)     CS_CAM_CRASH_COUNT="$_wv" ;;
         CAM_WATCHDOG_STATUS) CS_CAM_WATCHDOG_STATUS="$_wv" ;;

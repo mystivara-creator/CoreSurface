@@ -14,103 +14,14 @@ CS_AD_HOSTS_WORK_FILE="$CS_AD_HOSTS_WORK_DIR/hosts"
 CS_AD_HOSTS_MOUNT_MARKER="$CS_STATE_DIR/.ad_hosts_mounted"
 CS_AD_TARGET_PKGS="com.miui.msa.global com.miui.systemAdSolution com.miui.analytics"
 
-_cs_ad_find_busybox() {
-  for _cs_abb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
-    if [ -x "$_cs_abb" ]; then
-      printf '%s' "$_cs_abb"
-      return 0
-    fi
-  done
-  if command -v busybox >/dev/null 2>&1; then
-    command -v busybox
-    return 0
-  fi
-  return 1
-}
-
-_cs_ad_is_binder_err() {
-  case "$1" in
-    *Failure*|*Exception*|*Error*|*Binder*|*Permission*|*denied*|*"Can't find service"*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-_cs_ad_quote_cmd() {
-  _cs_aq_out=""
-  for _cs_aq_a in "$@"; do
-    _cs_aq_q=$(printf '%s' "$_cs_aq_a" | sed "s/'/'\\\\''/g")
-    if [ -z "$_cs_aq_out" ]; then
-      _cs_aq_out="'${_cs_aq_q}'"
-    else
-      _cs_aq_out="${_cs_aq_out} '${_cs_aq_q}'"
-    fi
-  done
-  printf '%s' "$_cs_aq_out"
-}
-
-# Execute `pm ...` or `cmd ...` across Android 15/16/17 KernelSU Binder contexts.
+# Execute `pm ...` or `cmd ...` via unified cached Binder transport (lib/watchdog.sh).
 # Sets: CS_AD_EXEC_OUT. Returns 0 on clean execution, 1 on Binder/service error, 127 if binary missing.
 _cs_ad_exec_bin() {
-  _cs_aeb_bin=$1
-  shift
   CS_AD_EXEC_OUT=""
-  command -v "$_cs_aeb_bin" >/dev/null 2>&1 || return 127
-
-  CS_AD_EXEC_OUT=$("$_cs_aeb_bin" "$@" </dev/null 2>&1)
+  cs_binder_exec "$@"
   _cs_aeb_rc=$?
-  if [ "$_cs_aeb_rc" -eq 0 ] && ! _cs_ad_is_binder_err "$CS_AD_EXEC_OUT"; then
-    return 0
-  fi
-  # For `pm path`, non-zero with empty output means package is simply not installed (not a Binder error)
-  if [ "$_cs_aeb_bin" = "pm" ] && [ "${1:-}" = "path" ] && [ -z "$CS_AD_EXEC_OUT" ]; then
-    return 0
-  fi
-
-  _cs_aeb_bb=$(_cs_ad_find_busybox || true)
-  if [ -n "$_cs_aeb_bb" ] && command -v runcon >/dev/null 2>&1; then
-    CS_AD_EXEC_OUT=$(runcon u:r:shell:s0 "$_cs_aeb_bb" setuidgid 2000 "$_cs_aeb_bin" "$@" </dev/null 2>&1)
-    _cs_aeb_rc=$?
-    if [ "$_cs_aeb_rc" -eq 0 ] && ! _cs_ad_is_binder_err "$CS_AD_EXEC_OUT"; then
-      return 0
-    fi
-    if [ "$_cs_aeb_bin" = "pm" ] && [ "${1:-}" = "path" ] && [ -z "$CS_AD_EXEC_OUT" ]; then
-      return 0
-    fi
-  fi
-
-  if command -v su >/dev/null 2>&1; then
-    _cs_aeb_qcmd=$(_cs_ad_quote_cmd "$_cs_aeb_bin" "$@")
-    CS_AD_EXEC_OUT=$(su 2000 -c "$_cs_aeb_qcmd" </dev/null 2>&1)
-    _cs_aeb_rc=$?
-    if [ "$_cs_aeb_rc" -eq 0 ] && ! _cs_ad_is_binder_err "$CS_AD_EXEC_OUT"; then
-      return 0
-    fi
-    if [ "$_cs_aeb_bin" = "pm" ] && [ "${1:-}" = "path" ] && [ -z "$CS_AD_EXEC_OUT" ]; then
-      return 0
-    fi
-
-    CS_AD_EXEC_OUT=$(su --context u:r:shell:s0 2000 -c "$_cs_aeb_qcmd" </dev/null 2>&1)
-    _cs_aeb_rc=$?
-    if [ "$_cs_aeb_rc" -eq 0 ] && ! _cs_ad_is_binder_err "$CS_AD_EXEC_OUT"; then
-      return 0
-    fi
-    if [ "$_cs_aeb_bin" = "pm" ] && [ "${1:-}" = "path" ] && [ -z "$CS_AD_EXEC_OUT" ]; then
-      return 0
-    fi
-  fi
-
-  if [ -n "$_cs_aeb_bb" ]; then
-    CS_AD_EXEC_OUT=$("$_cs_aeb_bb" setuidgid 2000 "$_cs_aeb_bin" "$@" </dev/null 2>&1)
-    _cs_aeb_rc=$?
-    if [ "$_cs_aeb_rc" -eq 0 ] && ! _cs_ad_is_binder_err "$CS_AD_EXEC_OUT"; then
-      return 0
-    fi
-    if [ "$_cs_aeb_bin" = "pm" ] && [ "${1:-}" = "path" ] && [ -z "$CS_AD_EXEC_OUT" ]; then
-      return 0
-    fi
-  fi
-
-  return 1
+  CS_AD_EXEC_OUT="$CS_BINDER_OUT"
+  return "$_cs_aeb_rc"
 }
 
 _cs_ad_record_pkg() {

@@ -12,7 +12,6 @@ CS_TIER_MODE=auto
 #   FEAT_LEICA_BRIDGE:   auto (Dual-Support Leica Companion Bridge & 0 KB Crash Inspector) | 1 | 0
 #   FEAT_AD_GUARD:       auto (ON on all tiers: disables MSA/Analytics + conflict-aware Xiaomi Ad Hosts) | 1 | 0
 #   FEAT_HAPTIC_PRO:     auto (Hardware-Verified Linear Haptic Engine: Infinite Slider + Dynamic Effects + RichTap when HAL present; Fail-Closed on ERM) | 1 | 0
-#   FEAT_CN_PUSH_FIX:    auto (Deep-Sleep-Safe CN ROM Real-Time FCM Push: PowerKeeper userTable + MILLET + HyperOS 4 NightDoze com.miui.game.allowlist + Greezer IM/LM + Aurogon broadcastctrl + MIUI Autostart 10008 + Drift Guard; skips Global ROM) | 1 | 0
 FEAT_AOD_UNLOCK=1
 FEAT_COLOR_EXPERT=1
 FEAT_FLAGSHIP_AUDIO=auto
@@ -21,4 +20,3 @@ FEAT_CAMERA_PRO=auto
 FEAT_LEICA_BRIDGE=auto
 FEAT_AD_GUARD=auto
 FEAT_HAPTIC_PRO=auto
-FEAT_CN_PUSH_FIX=auto

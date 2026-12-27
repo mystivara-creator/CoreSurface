@@ -5,14 +5,15 @@
 MODDIR=${CORESURFACE_MODDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
 _cs_ver=""
 if [ -r "$MODDIR/module.prop" ]; then
+  _cs_cr=$(printf '\r')
   while IFS='=' read -r _k _v || [ -n "$_k" ]; do
     if [ "$_k" = "version" ]; then
-      _cs_ver=$(printf '%s' "$_v" | tr -d '\r')
+      _cs_ver=${_v%"$_cs_cr"}
       break
     fi
   done < "$MODDIR/module.prop"
 fi
-_cs_ver=${_cs_ver:-v1.6.3}
+_cs_ver=${_cs_ver:-v2.0.0}
 
 printf '================================================\n'
 printf '  CoreSurface %s - Live Sync & Diagnostics\n' "$_cs_ver"

@@ -5,7 +5,7 @@ const VALID_TIERS = new Set(['auto', 'low', 'balanced_pro', 'flagship']);
 const VALID_KEYS = new Set([
   'FEAT_AOD_UNLOCK', 'FEAT_FLAGSHIP_AUDIO', 'FEAT_FLAGSHIP_SUITE',
   'FEAT_CAMERA_PRO', 'FEAT_LEICA_BRIDGE', 'FEAT_AD_GUARD', 'FEAT_HAPTIC_PRO',
-  'FEAT_CN_PUSH_FIX', 'FEAT_BLUR', 'FEAT_ANIMATIONS',
+  'FEAT_BLUR', 'FEAT_ANIMATIONS',
   'FEAT_XML_PATCHER', 'FEAT_RRO_OVERLAYS', 'FEAT_VIDEO_DEPTH',
   'FEAT_MULTITASK', 'FEAT_DISPLAY_HZ', 'FEAT_COLOR_EXPERT'
 ]);
@@ -127,14 +127,6 @@ function renderVerifyPill(featKey, status, isPending, extraLabel) {
     case 'hardware_limited':
       el.classList.add('v-warn');
       el.textContent = extraLabel || 'Hardware Limited';
-      break;
-    case 'native_global':
-      el.classList.add('v-ok');
-      el.textContent = 'Native Global ROM';
-      break;
-    case 'gms_missing':
-      el.classList.add('v-warn');
-      el.textContent = 'GMS Not Installed';
       break;
     case 'auto_skipped':
       el.classList.add('v-neutral');
@@ -283,7 +275,6 @@ async function refreshStatus() {
     setSegmentValue('FEAT_FLAGSHIP_AUDIO', kv.eff_feat_flagship_audio === '1' ? '1' : '0');
     setSegmentValue('FEAT_FLAGSHIP_SUITE', kv.eff_feat_flagship_suite === '1' ? '1' : '0');
     setSegmentValue('FEAT_AD_GUARD', kv.eff_feat_ad_guard === '1' ? '1' : '0');
-    setSegmentValue('FEAT_CN_PUSH_FIX', kv.cfg_feat_cn_push_fix === '0' ? '0' : '1');
     setSegmentValue('FEAT_HAPTIC_PRO', kv.cfg_feat_haptic_pro === '0' ? '0' : '1');
     setSegmentValue('FEAT_CAMERA_PRO', kv.eff_feat_camera_pro === '1' ? '1' : '0');
     setSegmentValue('FEAT_LEICA_BRIDGE', kv.cfg_feat_leica_bridge === '0' ? '0' : '1');
@@ -300,17 +291,10 @@ async function refreshStatus() {
       : (adPkgs > 0
         ? ('Active · ' + adPkgs + ' pkgs' + (adHosts === 'external_active' ? ' (Ext Hosts)' : ''))
         : (adHosts === 'mounted' ? 'Active · Hosts' : 'Active'));
-    const cnpAurogon = Number(kv.verify_cnp_aurogon_apps || 0);
-    const cnpAutostart = Number(kv.verify_cnp_autostart_apps || 0);
-    const cnpSock = kv.verify_cnp_fcm_socket || 'unknown';
-    const cnpExtra = cnpSock === 'connected'
-      ? ('Active · FCM Connected' + (cnpAurogon > 0 ? (' · ' + cnpAurogon + ' apps') : ''))
-      : (cnpAurogon > 0 ? ('Active · ' + cnpAurogon + ' FCM apps') : 'Active · GMS Protected');
     renderVerifyPill('FEAT_AOD_UNLOCK', kv.verify_feat_aod_unlock, pendingSet.has('FEAT_AOD_UNLOCK'));
     renderVerifyPill('FEAT_FLAGSHIP_AUDIO', kv.verify_feat_flagship_audio, pendingSet.has('FEAT_FLAGSHIP_AUDIO'));
     renderVerifyPill('FEAT_FLAGSHIP_SUITE', kv.verify_feat_flagship_suite, pendingSet.has('FEAT_FLAGSHIP_SUITE'));
     renderVerifyPill('FEAT_AD_GUARD', kv.verify_feat_ad_guard, pendingSet.has('FEAT_AD_GUARD'), adExtra);
-    renderVerifyPill('FEAT_CN_PUSH_FIX', kv.verify_feat_cn_push_fix, pendingSet.has('FEAT_CN_PUSH_FIX'), cnpExtra);
     renderVerifyPill('FEAT_HAPTIC_PRO', kv.verify_feat_haptic_pro, pendingSet.has('FEAT_HAPTIC_PRO'), hapticExtra);
     renderVerifyPill(
       'FEAT_CAMERA_PRO',
@@ -323,27 +307,6 @@ async function refreshStatus() {
       kv.verify_feat_leica_bridge || (kv.cam_leica_source === 'native' ? 'native_passthrough' : (kv.cam_leica_source === 'companion' ? 'companion_active' : 'companion_missing')),
       pendingSet.has('FEAT_LEICA_BRIDGE')
     );
-
-    const cnpList = document.getElementById('cnp-inspector-list');
-    if (cnpList) {
-      const cnpSocketLabel = cnpSock === 'connected'
-        ? 'Connected (:5228 ESTAB)'
-        : (cnpSock === 'disconnected' ? 'Disconnected (Offline / Thaw needed)' : 'Unknown');
-      const cnpGreezerLabel = kv.verify_cnp_greezer === 'disabled'
-        ? 'Limiter Disabled (Protected)'
-        : (kv.verify_cnp_greezer === 'enabled' ? 'Limiter Active (Unprotected)' : 'Unavailable');
-      cnpList.replaceChildren(
-        makeKvRow('PowerKeeper userTable', kv.verify_cnp_pk || 'unavailable'),
-        makeKvRow('MILLET Allowlist', kv.verify_cnp_millet === '1' ? 'GMS Present (Verified)' : 'Missing GMS'),
-        makeKvRow('HyperOS 4 NightDoze Gate', kv.verify_cnp_game_allow === '1' ? 'GMS Present (Protected)' : 'Missing GMS'),
-        makeKvRow('Greezer GMS Limiter', cnpGreezerLabel),
-        makeKvRow('GMS Freeze Count', kv.verify_cnp_gms_freezes || 'unknown'),
-        makeKvRow('Aurogon FCM Broadcast', cnpAurogon + ' app(s) allowed'),
-        makeKvRow('MIUI Autostart (Op 10008)', cnpAutostart + ' user app(s) allowed'),
-        makeKvRow('Live FCM Socket (:5228)', cnpSocketLabel),
-        makeKvRow('Deep-Sleep Drift Guard', kv.verify_cnp_guard === 'running' ? 'Running (0 WakeLocks)' : 'Stopped')
-      );
-    }
 
     const hapticDesc = document.getElementById('haptic-pro-desc');
     if (hapticDesc) {
@@ -421,11 +384,6 @@ async function refreshStatus() {
     const adSummaryStr = kv.eff_feat_ad_guard !== '1'
       ? 'OFF'
       : (adPkgs + ' pkg(s) disabled · Hosts ' + adHosts);
-    const cnPushSummaryStr = kv.cfg_feat_cn_push_fix === '0'
-      ? 'OFF'
-      : (kv.verify_feat_cn_push_fix === 'verified_active'
-        ? ('Active · ' + cnpAurogon + ' FCM apps · Socket ' + cnpSock)
-        : (kv.verify_feat_cn_push_fix || kv.cn_push_status || 'pending'));
     const hapticSummaryStr = kv.cfg_feat_haptic_pro === '0'
       ? 'OFF'
       : (hapticLabel + ' · ' + (kv.verify_feat_haptic_pro || 'pending'));
@@ -447,7 +405,6 @@ async function refreshStatus() {
       makeKvRow('Audio & Suite', audioSuiteStr),
       makeKvRow('Haptic Engine', hapticSummaryStr),
       makeKvRow('System Ad-Guard', adSummaryStr),
-      makeKvRow('CN ROM Push Fix', cnPushSummaryStr),
       makeKvRow('Camera Engine', camSummaryStr),
       makeKvRow('OS Bug Logic', bugSummary),
       makeKvRow('Standalone Layer 1', 'Props ' + (kv.verify_props_matched || '0') + '/' + (kv.verify_props_total || '0')
@@ -498,7 +455,7 @@ async function updateConfig(key, value) {
   await runAction('Saving ' + key + '=' + value + '…', async () => {
     try {
       const res = await ksuExec(CTL_SCRIPT + ' set ' + key + ' ' + value);
-      if (key !== 'FEAT_AD_GUARD' && key !== 'FEAT_CN_PUSH_FIX') {
+      if (key !== 'FEAT_AD_GUARD') {
         document.getElementById('reboot-banner').classList.remove('hidden');
       }
       setToast(res);
@@ -537,20 +494,6 @@ document.getElementById('btn-hot-sync').addEventListener('click', () => {
     }
   });
 });
-
-const btnCnpRepair = document.getElementById('btn-cnp-repair');
-if (btnCnpRepair) {
-  btnCnpRepair.addEventListener('click', () => {
-    runAction('Repairing CN Push & Reconnecting FCM…', async () => {
-      try {
-        setToast(await ksuExec(CTL_SCRIPT + ' cn-push-repair'));
-        await refreshStatus();
-      } catch (err) {
-        setToast('CN Push Repair failed: ' + err.message);
-      }
-    });
-  });
-}
 
 document.getElementById('btn-cam-health').addEventListener('click', () => {
   runAction('Running Camera2 Hardware & Crash Check…', async () => {

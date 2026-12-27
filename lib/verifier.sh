@@ -151,39 +151,14 @@ cs_verify_rro_overlays() {
 
   _cs_ov_out=${CS_RRO_OV_LIST_CACHE:-}
   if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    if command -v _cs_rro_cmd_overlay >/dev/null 2>&1; then
-      _cs_ov_out=$(_cs_rro_cmd_overlay list --user 0 || true)
+    if command -v cs_binder_exec >/dev/null 2>&1 && cs_binder_exec cmd overlay list --user 0; then
+      _cs_ov_out="$CS_BINDER_OUT"
     fi
   fi
   if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    _cs_ov_out=$(cmd overlay list --user 0 </dev/null 2>&1 || true)
-  fi
-  if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    _cs_vbb=""
-    for _cs_cand_bb in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
-      if [ -x "$_cs_cand_bb" ]; then
-        _cs_vbb="$_cs_cand_bb"
-        break
-      fi
-    done
-    if [ -z "$_cs_vbb" ] && command -v busybox >/dev/null 2>&1; then
-      _cs_vbb=$(command -v busybox)
+    if command -v cs_binder_exec >/dev/null 2>&1 && cs_binder_exec cmd overlay list; then
+      _cs_ov_out="$CS_BINDER_OUT"
     fi
-    if [ -n "$_cs_vbb" ] && command -v runcon >/dev/null 2>&1; then
-      _cs_ov_out=$(runcon u:r:shell:s0 "$_cs_vbb" setuidgid 2000 cmd overlay list --user 0 </dev/null 2>&1 || true)
-    fi
-    if { [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; } && command -v su >/dev/null 2>&1; then
-      _cs_ov_out=$(su 2000 -c "cmd overlay list --user 0" </dev/null 2>&1 || true)
-    fi
-    if { [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; } && command -v su >/dev/null 2>&1; then
-      _cs_ov_out=$(su --context u:r:shell:s0 2000 -c "cmd overlay list --user 0" </dev/null 2>&1 || true)
-    fi
-    if { [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; } && [ -n "$_cs_vbb" ]; then
-      _cs_ov_out=$("$_cs_vbb" setuidgid 2000 cmd overlay list --user 0 </dev/null 2>&1 || true)
-    fi
-  fi
-  if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
-    _cs_ov_out=$(cmd overlay list </dev/null 2>&1 || true)
   fi
   if [ -z "$_cs_ov_out" ] || cs_verify_is_settings_err "$_cs_ov_out"; then
     cs_log "Verifier: cmd overlay list unavailable or Binder error; skipping RRO verification."
@@ -530,53 +505,13 @@ cs_verifier_run() {
     esac
   fi
 
-  # Honest CN ROM Real-Time Push Fix live verification (Deep-Sleep Safe, Zero Gimmick)
-  _cs_v_cnp="skipped"
-  _cs_v_cnp_pk="unavailable"
-  _cs_v_cnp_millet="0"
-  _cs_v_cnp_game="0"
-  _cs_v_cnp_greezer="unavailable"
-  _cs_v_cnp_freezes="unknown"
-  _cs_v_cnp_aurogon="0"
-  _cs_v_cnp_autostart="0"
-  _cs_v_cnp_sock="unknown"
-  _cs_v_cnp_guard="stopped"
-  if command -v cs_cn_push_verify_live >/dev/null 2>&1; then
-    cs_cn_push_verify_live || true
-    _cs_v_cnp=${CS_CNP_V_RESULT:-skipped}
-    _cs_v_cnp_pk=${CS_CNP_V_PK:-unavailable}
-    _cs_v_cnp_millet=${CS_CNP_V_MILLET:-0}
-    _cs_v_cnp_game=${CS_CNP_V_GAME_ALLOW:-0}
-    _cs_v_cnp_greezer=${CS_CNP_V_GREEZER:-unavailable}
-    _cs_v_cnp_freezes=${CS_CNP_V_GMS_FREEZES:-unknown}
-    _cs_v_cnp_aurogon=${CS_CNP_V_AUROGON_APPS:-0}
-    _cs_v_cnp_autostart=${CS_CNP_V_AUTOSTART_APPS:-0}
-    _cs_v_cnp_sock=${CS_CNP_V_FCM_SOCKET:-unknown}
-    _cs_v_cnp_guard=${CS_CNP_V_GUARD:-stopped}
-  else
-    _cs_cnp_st=$(cs_state_get "CN_PUSH_STATUS")
-    if [ "${CFG_FEAT_CN_PUSH_FIX:-auto}" = "0" ]; then
-      _cs_v_cnp="disabled"
-    elif [ "$_cs_cnp_st" = "active" ]; then
-      _cs_v_cnp="verified_active"
-    elif [ "$_cs_cnp_st" = "native_global" ]; then
-      _cs_v_cnp="native_global"
-    elif [ "$_cs_cnp_st" = "gms_missing" ]; then
-      _cs_v_cnp="gms_missing"
-    elif [ "$_cs_cnp_st" = "failed" ]; then
-      _cs_v_cnp="ignored_by_rom"
-    else
-      _cs_v_cnp="skipped"
-    fi
-  fi
-
   rm -f "${CS_V_SNAP_FILE:-}" 2>/dev/null || true
 
   for _cs_s in \
     "$_cs_v_blur" "$_cs_v_anim" "$CS_V_XML_FEAT" "$CS_V_RRO_FEAT" \
     "$CS_V_VIDEO_DEPTH" "$_cs_v_multi" "$_cs_v_hz" \
     "$_cs_v_color" "$_cs_v_aod" "$_cs_v_audio" "$_cs_v_suite" \
-    "$_cs_v_cam_pro" "$_cs_v_ad" "$_cs_v_haptic" "$_cs_v_cnp"
+    "$_cs_v_cam_pro" "$_cs_v_ad" "$_cs_v_haptic"
   do
     cs_score_tally "$_cs_s"
   done
@@ -602,16 +537,6 @@ cs_verifier_run() {
   cs_verify_set "VERIFY_FEAT_LEICA_BRIDGE" "$_cs_v_leica"
   cs_verify_set "VERIFY_FEAT_AD_GUARD" "$_cs_v_ad"
   cs_verify_set "VERIFY_FEAT_HAPTIC_PRO" "$_cs_v_haptic"
-  cs_verify_set "VERIFY_FEAT_CN_PUSH_FIX" "$_cs_v_cnp"
-  cs_verify_set "VERIFY_CNP_PK" "$_cs_v_cnp_pk"
-  cs_verify_set "VERIFY_CNP_MILLET" "$_cs_v_cnp_millet"
-  cs_verify_set "VERIFY_CNP_GAME_ALLOW" "$_cs_v_cnp_game"
-  cs_verify_set "VERIFY_CNP_GREEZER" "$_cs_v_cnp_greezer"
-  cs_verify_set "VERIFY_CNP_GMS_FREEZES" "$_cs_v_cnp_freezes"
-  cs_verify_set "VERIFY_CNP_AUROGON_APPS" "$_cs_v_cnp_aurogon"
-  cs_verify_set "VERIFY_CNP_AUTOSTART_APPS" "$_cs_v_cnp_autostart"
-  cs_verify_set "VERIFY_CNP_FCM_SOCKET" "$_cs_v_cnp_sock"
-  cs_verify_set "VERIFY_CNP_GUARD" "$_cs_v_cnp_guard"
   cs_verify_set "VERIFY_AD_PKGS_DISABLED" "$_cs_ad_pkgs_n"
   cs_verify_set "VERIFY_AD_HOSTS_STATUS" "${_cs_ad_hosts_live:-skipped}"
 
@@ -634,6 +559,6 @@ cs_verifier_run() {
   fi
   _cs_rro_note=""
   [ -n "$CS_V_RRO_INACTIVE" ] && _cs_rro_note=" inactive=[${CS_V_RRO_INACTIVE}]"
-  cs_log "Verifier: score=${_cs_compat_pct}% (${CS_V_FEAT_VERIFIED}/${CS_V_FEAT_EVALUATED}), tier=${CS_EFF_TIER:-low}, props=${CS_V_PROPS_MATCHED}/${CS_V_PROPS_TOTAL}${_cs_ov_note}, xml=${CS_V_XML_MOUNT}, rro=${CS_V_RRO_ACTIVE}/${CS_V_RRO_TOTAL}${_cs_rro_note}, ad=${_cs_v_ad}(pkgs=${_cs_ad_pkgs_n},hosts=${_cs_ad_hosts_live:-skipped}), haptic=${_cs_v_haptic}(${CS_HAPTIC_CLASS:-erm}), cn_push=${_cs_v_cnp}(pk=${_cs_v_cnp_pk},millet=${_cs_v_cnp_millet},night=${_cs_v_cnp_game},aurogon=${_cs_v_cnp_aurogon},fcm=${_cs_v_cnp_sock})."
+  cs_log "Verifier: score=${_cs_compat_pct}% (${CS_V_FEAT_VERIFIED}/${CS_V_FEAT_EVALUATED}), tier=${CS_EFF_TIER:-low}, props=${CS_V_PROPS_MATCHED}/${CS_V_PROPS_TOTAL}${_cs_ov_note}, xml=${CS_V_XML_MOUNT}, rro=${CS_V_RRO_ACTIVE}/${CS_V_RRO_TOTAL}${_cs_rro_note}, ad=${_cs_v_ad}(pkgs=${_cs_ad_pkgs_n},hosts=${_cs_ad_hosts_live:-skipped}), haptic=${_cs_v_haptic}(${CS_HAPTIC_CLASS:-erm})."
   return 0
 }

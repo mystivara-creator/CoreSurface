@@ -98,9 +98,10 @@ cs_probe_stock_capabilities() {
   if [ "${CS_FORCE_FRESH_STOCK_PROBE:-0}" != "1" ] && [ -r "$_cs_snap_file" ]; then
     _cs_saved_id=$(awk -F '=' '$1 == "SNAP_ID" { sub(/^[^=]*=/, ""); print; exit }' "$_cs_snap_file" 2>/dev/null | tr -d '\r')
     if [ "$_cs_saved_id" = "$_cs_snap_id" ]; then
+      _cs_cr=$(printf '\r')
       while IFS='=' read -r _cs_sk _cs_sv || [ -n "$_cs_sk" ]; do
-        _cs_sk=$(printf '%s' "$_cs_sk" | tr -d '\r')
-        _cs_sv=$(printf '%s' "$_cs_sv" | tr -d '\r')
+        _cs_sk=${_cs_sk%"$_cs_cr"}
+        _cs_sv=${_cs_sv%"$_cs_cr"}
         case "$_cs_sk" in
           STOCK_DEVICE_LEVEL) cs_is_uint "$_cs_sv" && CS_STOCK_DEVICE_LEVEL="$_cs_sv" ;;
           STOCK_HAS_BLUR) [ "$_cs_sv" = "1" ] && CS_STOCK_HAS_BLUR="1" ;;
@@ -333,20 +334,19 @@ cs_load_config() {
   CFG_FEAT_LEICA_BRIDGE="auto"
   CFG_FEAT_AD_GUARD="auto"
   CFG_FEAT_HAPTIC_PRO="auto"
-  CFG_FEAT_CN_PUSH_FIX="auto"
 
   export CFG_TIER_MODE CFG_FEAT_AOD_UNLOCK \
     CFG_FEAT_BLUR CFG_FEAT_ANIMATIONS CFG_FEAT_XML_PATCHER CFG_FEAT_RRO_OVERLAYS \
     CFG_FEAT_VIDEO_DEPTH CFG_FEAT_MULTITASK CFG_FEAT_DISPLAY_HZ CFG_FEAT_COLOR_EXPERT \
     CFG_FEAT_FLAGSHIP_AUDIO CFG_FEAT_FLAGSHIP_SUITE \
-    CFG_FEAT_CAMERA_PRO CFG_FEAT_LEICA_BRIDGE CFG_FEAT_AD_GUARD CFG_FEAT_HAPTIC_PRO \
-    CFG_FEAT_CN_PUSH_FIX
+    CFG_FEAT_CAMERA_PRO CFG_FEAT_LEICA_BRIDGE CFG_FEAT_AD_GUARD CFG_FEAT_HAPTIC_PRO
 
   [ -r "$_cs_cfg_file" ] || return 0
 
+  _cs_cr=$(printf '\r')
   while IFS='=' read -r _cs_k _cs_v || [ -n "$_cs_k" ]; do
-    _cs_k=$(printf '%s' "$_cs_k" | tr -d '\r')
-    _cs_v=$(printf '%s' "$_cs_v" | tr -d '\r')
+    _cs_k=${_cs_k%"$_cs_cr"}
+    _cs_v=${_cs_v%"$_cs_cr"}
     case "$_cs_k" in
       ''|'#'*) continue ;;
       CS_TIER_MODE)
@@ -401,9 +401,6 @@ cs_load_config() {
       FEAT_HAPTIC_PRO)
         case "$_cs_v" in auto|1|0) CFG_FEAT_HAPTIC_PRO="$_cs_v" ;; esac
         ;;
-      FEAT_CN_PUSH_FIX)
-        case "$_cs_v" in auto|1|0) CFG_FEAT_CN_PUSH_FIX="$_cs_v" ;; esac
-        ;;
     esac
   done < "$_cs_cfg_file"
 }
@@ -440,7 +437,6 @@ cs_resolve_features() {
   EFF_FEAT_LEICA_BRIDGE="0"
   EFF_FEAT_AD_GUARD="0"
   EFF_FEAT_HAPTIC_PRO="0"
-  EFF_FEAT_CN_PUSH_FIX="0"
 
   export CS_EFF_TIER CS_EFF_TIER_LABEL \
     EFF_FEAT_AOD_UNLOCK \
@@ -448,17 +444,11 @@ cs_resolve_features() {
     EFF_FEAT_RRO_OVERLAYS EFF_FEAT_VIDEO_DEPTH EFF_FEAT_MULTITASK \
     EFF_FEAT_DISPLAY_HZ EFF_FEAT_COLOR_EXPERT \
     EFF_FEAT_FLAGSHIP_AUDIO EFF_FEAT_FLAGSHIP_SUITE \
-    EFF_FEAT_CAMERA_PRO EFF_FEAT_LEICA_BRIDGE EFF_FEAT_AD_GUARD EFF_FEAT_HAPTIC_PRO \
-    EFF_FEAT_CN_PUSH_FIX
+    EFF_FEAT_CAMERA_PRO EFF_FEAT_LEICA_BRIDGE EFF_FEAT_AD_GUARD EFF_FEAT_HAPTIC_PRO
 
   # HyperOS System Ad-Guard: ON by default across ALL tiers (including Native Flagship) unless explicitly 0
   case "$CFG_FEAT_AD_GUARD" in
     1|auto) EFF_FEAT_AD_GUARD="1" ;;
-  esac
-
-  # CN ROM Real-Time FCM Push Fix: ON across ALL tiers (auto-skips on Global/ID/EEA ROMs)
-  case "$CFG_FEAT_CN_PUSH_FIX" in
-    1|auto) EFF_FEAT_CN_PUSH_FIX="1" ;;
   esac
 
   # Native Flagship Passthrough (motion_only):
